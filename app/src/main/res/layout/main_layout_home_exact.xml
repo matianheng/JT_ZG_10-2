@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vue HMI 首页 1:1 复刻（feature/home-exact-vue）：Canvas 全屏绘制 + 隐藏旧控件容器。
+     旧 id 控件类型与 MainActivity 字段声明一致，原 CAN 回调照常写入，数据层一字不改；
+     container1_0 为真实 AHD 画面容器，由 HomeExactView 定位到监控卡画面区。
+     回滚：MainActivity setContentView 改回 R.layout.main_layout 即可。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#010409">
+
+    <com.hndl.ui.widget.HomeExactView
+        android:id="@+id/home_exact_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <FrameLayout
+        android:id="@+id/container1_0"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
+
+    <!-- 隐藏旧控件：保留全部旧 id，findViewById 与原回调不崩 -->
+    <LinearLayout
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/cl_top"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <FrameLayout
+            android:id="@+id/cl_bottom"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <LinearLayout
+            android:id="@+id/ll_leg_state"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_work_arm"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_magnification"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_quick_view"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_voice"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_state"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_set_up"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_fault_alarm"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_jib"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_section_arm"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_section_arm_state"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_adh"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/ll_counter_weight"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:orientation="horizontal" />
+
+        <ImageView
+            android:id="@+id/iv_leg_state"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_work_arm"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_voice"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_blue_work_arm"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_section_arm"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_section_arm_state"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_amplitude"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ImageView
+            android:id="@+id/iv_virtual_wall_alarm"
+            android:layout_width="1dp"
+            android:layout_height="1dp" />
+
+        <ProgressBar
+            android:id="@+id/progress_mini"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:max="100" />
+
+        <ProgressBar
+            android:id="@+id/progressBar_amplitude"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:max="100" />
+
+        <TextView
+            android:id="@+id/tv_moment_percentage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_magnification"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_leg_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_fifth_leg_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_arm_length"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_work_area"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_actual_weight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_frontal_weight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_fault_alarm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_jib_length"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_jib_angle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_height"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_length"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_angle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_counterweight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_amplitude"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_work_arm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_engine_speed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_fuel_volume"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_cooling_water_temperature"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_oil_pressure"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_motor_speed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_section_arm_state"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_counter_weight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/tv_percentage_amplitude"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+    </LinearLayout>
+</FrameLayout>

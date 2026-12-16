@@ -44,6 +44,7 @@ import com.hndl.ui.utils.LogUtil;
 import com.hndl.ui.utils.MMKVUtils;
 import com.hndl.ui.utils.MyUtils;
 import com.hndl.ui.widget.EditDialog;
+import com.hndl.ui.widget.HomeExactView;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -114,6 +115,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     private ImageView ivVirtualWallAlarm;
 
     private FrameLayout container1;
+    private HomeExactView homeExactView; // Vue 首页 1:1 复刻 UI，不碰数据层
 
     private Timer timerDate = new Timer();
     private TimerTask taskDate;
@@ -137,13 +139,14 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.main_layout);
+        setContentView(R.layout.main_layout_home_exact); // Vue 首页复刻布局，旧 main_layout 保留可回滚
         ImmersionBar.with(this)
                 .hideBar(BarHide.FLAG_HIDE_BAR)
                 .init();
         byte[] data = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, 0x00};
         canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x01, data));
         initView();
+        homeExactView = HomeExactView.init(this);
         initData();
         runCan("224");
         runCan("WorkHours");
@@ -343,6 +346,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // 首页复刻：方向键切卡（↑↓上卡 / ←→下卡）+ 数字键底栏
+        if (homeExactView != null && homeExactView.onKeyDown(keyCode)) {
+            return true;
+        }
         // 是否触发按键为back键
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             //onBackPressed();
