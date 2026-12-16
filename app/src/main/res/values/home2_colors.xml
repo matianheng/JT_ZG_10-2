@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页改版（Vue HMI 设计）配色：暗色为默认，白天主题由 Home2Ui 代码切换 -->
+<resources>
+    <color name="home2_bg">#020c1e</color>
+    <color name="home2_panel">#07203f</color>
+    <color name="home2_chip">#082852</color>
+    <color name="home2_text">#eaf4ff</color>
+    <color name="home2_text_dim">#9db9d9</color>
+    <color name="home2_value">#ffffff</color>
+    <color name="home2_accent">#22b8ff</color>
+    <color name="home2_green">#22c55e</color>
+    <color name="home2_yellow">#f59e0b</color>
+    <color name="home2_red">#ef4444</color>
+</resources>

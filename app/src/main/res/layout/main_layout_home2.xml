@@ -1,0 +1,743 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  首页改版布局（feature/home-redesign）：按 Vue HMI 首页设计（1024x600）原生复刻。
+  旧布局 main_layout.xml 保留不动；本文件所有旧 id 与控件类型与 MainActivity 一一对应，
+  报文/数据刷新代码零改动。新增 id 以 home2/card/qk/key 前缀命名，由 Home2Ui 驱动。
+  顶栏 5 个限值暂为设计占位值（安卓数据层无对应变量），接真数据时替换文本即可。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/home2_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/home2_bg_dark"
+    android:tag="h2bg">
+
+    <LinearLayout android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="match_parent">
+
+        <!-- ===== 顶栏：原车标 + 5 限值 + 时钟 + 主题切换 ===== -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/cl_top"
+            android:layout_width="match_parent" android:layout_height="50dp">
+            <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:paddingLeft="10dp" android:paddingRight="10dp">
+                <ImageView android:layout_width="wrap_content" android:layout_height="36dp"
+                    android:adjustViewBounds="true" android:src="@drawable/logo_icon" />
+                <View android:layout_width="0dp" android:layout_weight="1" android:layout_height="1dp" />
+                
+                <LinearLayout android:orientation="vertical" android:gravity="center"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingLeft="7dp" android:paddingRight="7dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="-- m" android:textSize="17sp" android:textStyle="bold"
+                        android:textColor="@color/home2_value" android:tag="h2value" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="剩余幅度" android:textSize="9sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                </LinearLayout>
+                
+                <LinearLayout android:orientation="vertical" android:gravity="center"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingLeft="7dp" android:paddingRight="7dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="18.0 m" android:textSize="17sp" android:textStyle="bold"
+                        android:textColor="@color/home2_value" android:tag="h2value" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="虚拟墙上限" android:textSize="9sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                </LinearLayout>
+                
+                <LinearLayout android:orientation="vertical" android:gravity="center"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingLeft="7dp" android:paddingRight="7dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="3.5 m" android:textSize="17sp" android:textStyle="bold"
+                        android:textColor="@color/home2_value" android:tag="h2value" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="虚拟墙下限" android:textSize="9sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                </LinearLayout>
+                
+                <LinearLayout android:orientation="vertical" android:gravity="center"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingLeft="7dp" android:paddingRight="7dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="75°" android:textSize="17sp" android:textStyle="bold"
+                        android:textColor="@color/home2_value" android:tag="h2value" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="最大角度" android:textSize="9sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                </LinearLayout>
+                
+                <LinearLayout android:orientation="vertical" android:gravity="center"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:paddingLeft="7dp" android:paddingRight="7dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="20°" android:textSize="17sp" android:textStyle="bold"
+                        android:textColor="@color/home2_value" android:tag="h2value" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="最小角度" android:textSize="9sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                </LinearLayout>
+                <View android:layout_width="0dp" android:layout_weight="1" android:layout_height="1dp" />
+                <TextView android:id="@+id/tv_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="2023-01-01 00:00:00" android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/home2_accent" android:tag="h2accent" />
+                <TextView android:id="@+id/btn_theme" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginLeft="10dp" android:paddingLeft="10dp" android:paddingRight="10dp"
+                    android:paddingTop="5dp" android:paddingBottom="5dp"
+                    android:background="@drawable/home2_chip_dark" android:tag="h2chip"
+                    android:text="白天" android:textSize="12sp" android:textColor="@color/home2_text"
+                    android:clickable="true" />
+            </LinearLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- ===== 主区：左车辆 4/6 + 右双卡 2/6 ===== -->
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:paddingLeft="8dp" android:paddingRight="8dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+
+            <!-- 左：车辆区 -->
+            <FrameLayout android:layout_width="0dp" android:layout_weight="4" android:layout_height="match_parent"
+                android:layout_marginRight="8dp" android:background="@drawable/home2_panel_dark" android:tag="h2panel">
+                <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:layout_margin="18dp" android:scaleType="fitCenter"
+                    android:src="@drawable/vehicle_model_icon" />
+                <!-- 左上标注列 -->
+                <LinearLayout android:orientation="vertical"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_gravity="top|left" android:layout_margin="8dp">
+                    
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_margin="4dp" android:paddingLeft="8dp" android:paddingRight="8dp"
+                        android:paddingTop="3dp" android:paddingBottom="3dp"
+                        android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="臂长" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        <TextView android:id="@+id/tv_length" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp" android:text="00.0 m" android:textSize="19sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                    </LinearLayout>
+                    
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_margin="4dp" android:paddingLeft="8dp" android:paddingRight="8dp"
+                        android:paddingTop="3dp" android:paddingBottom="3dp"
+                        android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="角度" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        <TextView android:id="@+id/tv_angle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp" android:text="00.0 °" android:textSize="19sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                    </LinearLayout>
+                    
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_margin="4dp" android:paddingLeft="8dp" android:paddingRight="8dp"
+                        android:paddingTop="3dp" android:paddingBottom="3dp"
+                        android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="高度" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        <TextView android:id="@+id/tv_height" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp" android:text="00.0 m" android:textSize="19sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                    </LinearLayout>
+                    
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_margin="4dp" android:paddingLeft="8dp" android:paddingRight="8dp"
+                        android:paddingTop="3dp" android:paddingBottom="3dp"
+                        android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="幅度" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        <TextView android:id="@+id/tv_amplitude" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp" android:text="00.0 m" android:textSize="19sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                    </LinearLayout>
+                </LinearLayout>
+                <!-- 右上：工作臂 / 副臂 -->
+                <LinearLayout android:orientation="vertical" android:gravity="right"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_gravity="top|right" android:layout_margin="8dp">
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_margin="4dp" android:paddingLeft="8dp" android:paddingRight="8dp"
+                        android:paddingTop="3dp" android:paddingBottom="3dp"
+                        android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                        <ImageView android:id="@+id/iv_blue_work_arm" android:layout_width="24dp" android:layout_height="24dp"
+                            android:src="@drawable/big_hook_blue_icon" />
+                        <TextView android:id="@+id/tv_work_arm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp" android:text="-" android:textSize="16sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/ll_jib" android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_margin="4dp" android:paddingLeft="8dp" android:paddingRight="8dp"
+                        android:paddingTop="3dp" android:paddingBottom="3dp"
+                        android:background="@drawable/home2_chip_dark" android:tag="h2chip"
+                        android:visibility="gone">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="副臂" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        <TextView android:id="@+id/tv_jib_length" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="6dp" android:text="-" android:textSize="16sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="m /" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        <TextView android:id="@+id/tv_jib_angle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginLeft="4dp" android:text="-" android:textSize="16sp" android:textStyle="bold"
+                            android:textColor="@color/home2_value" android:tag="h2value" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="°" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- 右：上下两张可切换卡 -->
+            <LinearLayout android:orientation="vertical"
+                android:layout_width="0dp" android:layout_weight="2" android:layout_height="match_parent">
+
+                <!-- 上卡：载荷信息 / 监控显示 / 警报图标（↑↓ 或点箭头切换） -->
+                <LinearLayout android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:layout_marginBottom="8dp" android:background="@drawable/home2_panel_dark" android:tag="h2panel">
+                    
+                <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                    android:layout_width="match_parent" android:layout_height="34dp"
+                    android:paddingLeft="12dp" android:paddingRight="6dp">
+                    <TextView android:id="@+id/card_top_title" android:layout_width="0dp" android:layout_weight="1"
+                        android:layout_height="wrap_content" android:text="载荷信息" android:textSize="16sp"
+                        android:textStyle="bold" android:textColor="@color/home2_text" android:tag="h2text" />
+                    <TextView android:id="@+id/card_top_prev" android:layout_width="36dp" android:layout_height="match_parent"
+                        android:gravity="center" android:text="‹" android:textSize="22sp"
+                        android:textColor="@color/home2_text_dim" android:tag="h2dim" android:clickable="true" />
+                    <TextView android:id="@+id/card_top_dots" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="● ○ ○" android:textSize="10sp" android:textColor="@color/home2_accent" android:tag="h2accent" />
+                    <TextView android:id="@+id/card_top_next" android:layout_width="36dp" android:layout_height="match_parent"
+                        android:gravity="center" android:text="›" android:textSize="22sp"
+                        android:textColor="@color/home2_text_dim" android:tag="h2dim" android:clickable="true" />
+                </LinearLayout>
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                        <!-- 页1 载荷信息 -->
+                        <LinearLayout android:id="@+id/page_top_load" android:orientation="vertical"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:paddingLeft="12dp" android:paddingRight="12dp" android:paddingBottom="10dp">
+                            <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                                android:layout_width="match_parent" android:layout_height="wrap_content">
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                    android:text="载荷率" android:textSize="13sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                <TextView android:id="@+id/tv_moment_percentage" android:layout_width="0dp" android:layout_weight="1"
+                                    android:layout_height="wrap_content" android:gravity="right" android:text="0.0%"
+                                    android:textSize="26sp" android:textStyle="bold"
+                                    android:textColor="@color/home2_value" android:tag="h2value" />
+                            </LinearLayout>
+                            <ProgressBar android:id="@+id/progress_mini" android:max="100" android:progress="0"
+                                style="@style/ProgressBar_Mini"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp" android:layout_marginBottom="8dp" />
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                <LinearLayout android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="当前吊重" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                                        android:layout_width="wrap_content" android:layout_height="wrap_content">
+                                        <TextView android:id="@+id/tv_actual_weight" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                            android:text="0" android:textSize="30sp" android:textStyle="bold"
+                                            android:textColor="@color/home2_value" android:tag="h2value" />
+                                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                            android:text=" t" android:textSize="14sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                    </LinearLayout>
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="额定吊重" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                                        android:layout_width="wrap_content" android:layout_height="wrap_content">
+                                        <TextView android:id="@+id/tv_frontal_weight" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                            android:text="0" android:textSize="30sp" android:textStyle="bold"
+                                            android:textColor="@color/home2_value" android:tag="h2value" />
+                                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                            android:text=" t" android:textSize="14sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                    </LinearLayout>
+                                </LinearLayout>
+                            </LinearLayout>
+                            <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp">
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                    android:text="幅度" android:textSize="13sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                <ProgressBar android:id="@+id/progressBar_amplitude" android:max="100" android:progress="0"
+                                    style="@style/ProgressBar_Mini"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                                    android:layout_marginLeft="8dp" android:layout_marginRight="8dp" />
+                                <TextView android:id="@+id/tv_percentage_amplitude" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                    android:text="0%" android:textSize="17sp" android:textStyle="bold"
+                                    android:textColor="@color/home2_value" android:tag="h2value" />
+                            </LinearLayout>
+                        </LinearLayout>
+                        <!-- 页2 监控显示（AHD 摄像头，原 container1_0） -->
+                        <LinearLayout android:id="@+id/page_top_monitor" android:orientation="vertical"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingBottom="10dp"
+                            android:visibility="gone">
+                            <LinearLayout android:id="@+id/ll_adh" android:orientation="vertical"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                                android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                <FrameLayout android:id="@+id/container1_0"
+                                    android:layout_width="match_parent" android:layout_height="match_parent"
+                                    android:clickable="true" />
+                            </LinearLayout>
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp" android:gravity="center"
+                                android:text="点击画面进入监控" android:textSize="12sp"
+                                android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                        </LinearLayout>
+                        <!-- 页3 警报图标 -->
+                        <LinearLayout android:id="@+id/page_top_alarm" android:orientation="vertical"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingBottom="10dp"
+                            android:visibility="gone">
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                <LinearLayout android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <ImageView android:id="@+id/iv_virtual_wall_alarm" android:layout_width="30dp" android:layout_height="30dp"
+                                        android:src="@drawable/virtual_wall_alarm_icon" android:visibility="gone" />
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="虚拟墙" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <ImageView android:id="@+id/iv_amplitude" android:layout_width="30dp" android:layout_height="30dp"
+                                        android:src="@drawable/amplitude_alarm_icon" android:visibility="gone" />
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="幅度报警" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                </LinearLayout>
+                                <LinearLayout android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <ImageView android:layout_width="30dp" android:layout_height="30dp"
+                                        android:src="@drawable/leg_state_icon" />
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="支腿" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                </LinearLayout>
+                            </LinearLayout>
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                <LinearLayout android:id="@+id/ll_section_arm_state" android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <ImageView android:id="@+id/iv_section_arm_state" android:layout_width="30dp" android:layout_height="30dp"
+                                        android:src="@drawable/five_section_arm_state_icon" />
+                                    <TextView android:id="@+id/tv_section_arm_state" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="-" android:textSize="12sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                                </LinearLayout>
+                                <LinearLayout android:id="@+id/ll_counter_weight" android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <ImageView android:layout_width="30dp" android:layout_height="30dp"
+                                        android:src="@drawable/counter_weight_icon" />
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="配重" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                    <TextView android:id="@+id/tv_counter_weight" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="-" android:textSize="16sp" android:textStyle="bold"
+                                        android:textColor="@color/home2_value" android:tag="h2value" />
+                                </LinearLayout>
+                                <LinearLayout android:id="@+id/qk_fault" android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip"
+                                    android:clickable="true">
+                                    <ImageView android:layout_width="30dp" android:layout_height="30dp"
+                                        android:src="@drawable/amplitude_alarm_icon" />
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="故障报警" android:textSize="12sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </FrameLayout>
+                </LinearLayout>
+
+                <!-- 下卡：实时状态 / 下车信息 / 快捷按键（←→ 或点箭头切换） -->
+                <LinearLayout android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:background="@drawable/home2_panel_dark" android:tag="h2panel">
+                    
+                <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+                    android:layout_width="match_parent" android:layout_height="34dp"
+                    android:paddingLeft="12dp" android:paddingRight="6dp">
+                    <TextView android:id="@+id/card_bottom_title" android:layout_width="0dp" android:layout_weight="1"
+                        android:layout_height="wrap_content" android:text="实时状态" android:textSize="16sp"
+                        android:textStyle="bold" android:textColor="@color/home2_text" android:tag="h2text" />
+                    <TextView android:id="@+id/card_bottom_prev" android:layout_width="36dp" android:layout_height="match_parent"
+                        android:gravity="center" android:text="‹" android:textSize="22sp"
+                        android:textColor="@color/home2_text_dim" android:tag="h2dim" android:clickable="true" />
+                    <TextView android:id="@+id/card_bottom_dots" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="● ○ ○" android:textSize="10sp" android:textColor="@color/home2_accent" android:tag="h2accent" />
+                    <TextView android:id="@+id/card_bottom_next" android:layout_width="36dp" android:layout_height="match_parent"
+                        android:gravity="center" android:text="›" android:textSize="22sp"
+                        android:textColor="@color/home2_text_dim" android:tag="h2dim" android:clickable="true" />
+                </LinearLayout>
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                        <!-- 页1 实时状态 -->
+                        <LinearLayout android:id="@+id/page_bottom_status" android:orientation="vertical"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingBottom="10dp">
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/engine_speed_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="发动机转速" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_engine_speed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/fuel_volume_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="燃油" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_fuel_volume" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/cooling_water_temperature_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="水温" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_cooling_water_temperature" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                            </LinearLayout>
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/oil_pressure_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="机油压力" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_oil_pressure" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                <LinearLayout android:id="@+id/ll_motor_status_display" android:orientation="vertical" android:gravity="center"
+                                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                                    android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                                    <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/motor_display_icon" />
+                                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="电机转速" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                                    <TextView android:id="@+id/tv_motor_speed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                        android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                        android:textColor="@color/home2_value" android:tag="h2value" />
+                                </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/counter_weight_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="配重" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_counterweight" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="00.0 t" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                        <!-- 页2 下车信息 -->
+                        <LinearLayout android:id="@+id/page_bottom_chassis" android:orientation="vertical"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingBottom="10dp"
+                            android:visibility="gone">
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/leg_state_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="支腿状态" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_leg_state" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/fifth_leg_state_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="第五支腿" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_fifth_leg_state" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="作业区域" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_work_area" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                            </LinearLayout>
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/arm_length_icon" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="主臂长度" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:id="@+id/tv_arm_length" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="-" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="配重" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="见实时状态" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                                
+                        <LinearLayout android:orientation="vertical" android:gravity="center"
+                            android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                            android:layout_margin="3dp" android:background="@drawable/home2_chip_dark" android:tag="h2chip">
+                            
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="工作臂" android:textSize="11sp" android:textColor="@color/home2_text_dim" android:tag="h2dim" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="见车辆区" android:textSize="19sp" android:textStyle="bold"
+                                android:textColor="@color/home2_value" android:tag="h2value" />
+                        </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                        <!-- 页3 快捷按键（转发到底栏原按键逻辑，不复制业务代码） -->
+                        <LinearLayout android:id="@+id/page_bottom_quick" android:orientation="vertical"
+                            android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:paddingLeft="10dp" android:paddingRight="10dp" android:paddingBottom="10dp"
+                            android:visibility="gone">
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                
+                <LinearLayout android:id="@+id/qk_leg" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/leg_state_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="支腿" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                                
+                <LinearLayout android:id="@+id/qk_section" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/section_arm_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="臂节" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                                
+                <LinearLayout android:id="@+id/qk_work_arm" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/big_hook_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="工作臂" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                                
+                <LinearLayout android:id="@+id/qk_magnification" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/magnification_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="倍率" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                            </LinearLayout>
+                            <LinearLayout android:orientation="horizontal"
+                                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                                
+                <LinearLayout android:id="@+id/qk_quick_view" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/quick_view_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="快捷查看" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                                
+                <LinearLayout android:id="@+id/qk_voice" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/voice_on_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="静音" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                                
+                <LinearLayout android:id="@+id/qk_state" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/state_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="状态" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                                
+                <LinearLayout android:id="@+id/qk_set_up" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/set_up_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="设置" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </FrameLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ===== 底栏键条：左 5 + 右 5 ===== -->
+        <FrameLayout android:id="@+id/cl_bottom"
+            android:layout_width="match_parent" android:layout_height="58dp"
+            android:paddingLeft="8dp" android:paddingRight="8dp" android:paddingBottom="6dp">
+            <LinearLayout android:orientation="horizontal"
+                android:layout_width="match_parent" android:layout_height="match_parent">
+                
+                <LinearLayout android:id="@+id/ll_leg_state" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:id="@+id/iv_leg_state" android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/half_state_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="支腿" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_section_arm" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:id="@+id/iv_section_arm" android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/section_arm_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="臂节" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_work_arm" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:id="@+id/iv_work_arm" android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/big_hook_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="工作臂" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_magnification" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <TextView android:id="@+id/tv_magnification" android:layout_width="wrap_content" android:layout_height="26dp" android:gravity="center" android:text="-" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/home2_value" android:tag="h2value" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="倍率" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_quick_view" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/quick_view_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="快捷查看" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                <View android:layout_width="24dp" android:layout_height="1dp" />
+                
+                <LinearLayout android:id="@+id/key_home" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/logo_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="主页" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/key_monitor" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ahd_monitor_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="监控" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_voice" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:id="@+id/iv_voice" android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/voice_on_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="静音" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_state" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/state_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="状态" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+                
+                <LinearLayout android:id="@+id/ll_set_up" android:orientation="vertical" android:gravity="center"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:layout_margin="3dp" android:background="@drawable/home2_btn_dark" android:tag="h2btn"
+                    android:clickable="true" android:focusable="true">
+                    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/set_up_icon" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="设置" android:textSize="11sp" android:textColor="@color/home2_text" android:tag="h2text" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- 报警横幅（原 ll_fault_alarm，悬浮主区顶部中央） -->
+    <LinearLayout android:id="@+id/ll_fault_alarm" android:orientation="horizontal" android:gravity="center"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal" android:layout_marginTop="58dp"
+        android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="8dp" android:paddingBottom="8dp"
+        android:background="@drawable/home2_banner_bg" android:visibility="gone" android:clickable="true">
+        <TextView android:id="@+id/tv_fault_alarm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="" android:textSize="17sp" android:textStyle="bold" android:textColor="#FFFFFF" />
+    </LinearLayout>
+
+    <!-- 危险报警全屏红框（Home2Ui 按 AppData.isOverload/isFaultAlarm 控制） -->
+    <View android:id="@+id/home2_alarm_frame"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/home2_alarm_frame" android:visibility="gone" />
+</FrameLayout>

@@ -44,6 +44,7 @@ import com.hndl.ui.utils.LogUtil;
 import com.hndl.ui.utils.MMKVUtils;
 import com.hndl.ui.utils.MyUtils;
 import com.hndl.ui.widget.EditDialog;
+import com.hndl.ui.widget.Home2Ui;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -114,6 +115,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     private ImageView ivVirtualWallAlarm;
 
     private FrameLayout container1;
+    private Home2Ui home2Ui; // 首页改版 UI 驱动（切卡/主题/红框），不碰数据层
 
     private Timer timerDate = new Timer();
     private TimerTask taskDate;
@@ -137,13 +139,14 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.main_layout);
+        setContentView(R.layout.main_layout_home2); // 首页改版布局，旧 main_layout 保留可回滚
         ImmersionBar.with(this)
                 .hideBar(BarHide.FLAG_HIDE_BAR)
                 .init();
         byte[] data = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, 0x00};
         canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x01, data));
         initView();
+        home2Ui = Home2Ui.init(this);
         initData();
         runCan("224");
         runCan("WorkHours");
@@ -343,6 +346,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // 首页改版：方向键切卡（↑↓上卡 / ←→下卡）
+        if (home2Ui != null && home2Ui.onKeyDown(keyCode)) {
+            return true;
+        }
         // 是否触发按键为back键
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             //onBackPressed();
