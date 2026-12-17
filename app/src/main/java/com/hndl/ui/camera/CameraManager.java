@@ -11,8 +11,13 @@ import com.quectel.qcarapi.util.QCarLog;
 
 public class CameraManager {
     private CameraManager() {
-        QCarLog.setModuleLogLevel(QCarLog.LOG_MODULE_APP);
-        QCarLog.setTagLogLevel(Log.ERROR);
+        try {
+            QCarLog.setModuleLogLevel(QCarLog.LOG_MODULE_APP);
+            QCarLog.setTagLogLevel(Log.ERROR);
+        } catch (Throwable e) {
+            // 模拟器预览无 AHD 原生库时跳过；真机行为不变
+            Log.w("CameraManager", "QCarLog init skipped (emulator preview)", e);
+        }
     }
 
     private static CameraManager instance;
@@ -29,7 +34,13 @@ public class CameraManager {
     }
 
     public void openCamera(int csi,int inputNum,int inputType){
-        QCarCamera carCamera = GUtilMain.getQCamera(csi);
+        QCarCamera carCamera;
+        try {
+            carCamera = GUtilMain.getQCamera(csi);
+        } catch (Throwable e) {
+            Log.w("CameraManager", "openCamera skipped (emulator preview)", e);
+            return;
+        }
         if (carCamera != null){
             int count = 0;
             while (count < 10) {
@@ -66,10 +77,16 @@ public class CameraManager {
         ThreadUtils.executeByIo(new ThreadUtils.SimpleTask<Object>() {
             @Override
             public Object doInBackground() throws Throwable {
-                QCarCamera carCamera = GUtilMain.getQCamera(csi);
-                carCamera.cameraClose();  // 关闭ais_server，必须保证最后关闭
-                carCamera.release();  // 关闭ais_server，必须保证最后关闭
-                GUtilMain.removeQCamera(csi);
+                try {
+                    QCarCamera carCamera = GUtilMain.getQCamera(csi);
+                    if (carCamera != null) {
+                        carCamera.cameraClose();  // 关闭ais_server，必须保证最后关闭
+                        carCamera.release();  // 关闭ais_server，必须保证最后关闭
+                    }
+                    GUtilMain.removeQCamera(csi);
+                } catch (Throwable e) {
+                    Log.w("CameraManager", "closeCamera skipped (emulator preview)", e);
+                }
 
                 return null;
             }
@@ -82,6 +99,11 @@ public class CameraManager {
     }
 
     public QCarCamera getCarCamera(int csi) {
-        return GUtilMain.getQCamera(csi);
+        try {
+            return GUtilMain.getQCamera(csi);
+        } catch (Throwable e) {
+            Log.w("CameraManager", "getCarCamera skipped (emulator preview)", e);
+            return null;
+        }
     }
 }

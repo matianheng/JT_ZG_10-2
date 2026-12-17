@@ -75,8 +75,13 @@ public class AppData extends Application {
         instance = this;
         //MMKV存储初始化
         MMKV.initialize(this);
-        AdbUtils.setHome();
-        Settings.System.putInt(this.getContentResolver(), Settings.System.USER_ROTATION, Surface.ROTATION_270);
+        try {
+            AdbUtils.setHome();
+            Settings.System.putInt(this.getContentResolver(), Settings.System.USER_ROTATION, Surface.ROTATION_270);
+        } catch (Exception e) {
+            // 模拟器预览无系统权限时跳过；真机行为不变
+            android.util.Log.w("AppData", "setHome/rotation skipped", e);
+        }
 
         canSerialManager.setContext(this);
         canSerialManager.start();

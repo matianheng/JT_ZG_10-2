@@ -31,7 +31,12 @@ import java.util.TimeZone;
 public class SplashActivity extends BaseActivity {
 
     static {
-        System.loadLibrary("mmqcar_qcar_jni");
+        try {
+            System.loadLibrary("mmqcar_qcar_jni");
+        } catch (UnsatisfiedLinkError e) {
+            // 模拟器预览无 arm64 AHD 库，跳过；真机行为不变
+            android.util.Log.w("SplashActivity", "mmqcar_qcar_jni unavailable (emulator preview)", e);
+        }
     }
 
     @Override
@@ -42,13 +47,18 @@ public class SplashActivity extends BaseActivity {
                 .init();
         boolean isFrist= MMKVUtils.getInstance().decodeBoolean("isFrist");
         if (!isFrist){
-            Settings.System.putInt(this.getContentResolver(), Settings.System.USER_ROTATION, Surface.ROTATION_270);
-            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, Integer.MAX_VALUE);
-            android.provider.Settings.System.putString(AppData.getInstance().getContentResolver(),
-                    android.provider.Settings.System.TIME_12_24, "24");
-            AlarmManager alarm= (AlarmManager) this.getSystemService(Context.ALARM_SERVICE);//获得AlarmManager服务对象
-            alarm.setTimeZone("Asia/Shanghai");//设置上海时区
-            setLanguage(Locale.CHINESE);
+            try {
+                Settings.System.putInt(this.getContentResolver(), Settings.System.USER_ROTATION, Surface.ROTATION_270);
+                Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, Integer.MAX_VALUE);
+                android.provider.Settings.System.putString(AppData.getInstance().getContentResolver(),
+                        android.provider.Settings.System.TIME_12_24, "24");
+                AlarmManager alarm= (AlarmManager) this.getSystemService(Context.ALARM_SERVICE);//获得AlarmManager服务对象
+                alarm.setTimeZone("Asia/Shanghai");//设置上海时区
+                setLanguage(Locale.CHINESE);
+            } catch (Exception e) {
+                // 模拟器预览无系统权限时跳过首次设置；真机行为不变
+                android.util.Log.w("SplashActivity", "first-run system settings skipped", e);
+            }
             MMKVUtils.getInstance().encode("isFrist", true);
         }
         Intent intent=new Intent();

@@ -42,6 +42,11 @@ public class CanSerialManager {
     }
 
     public int start(){
+        if (!com.hndl.serialport.SerialPortUtils.nativeAvailable) {
+            // 模拟器预览：无原生串口库，跳过串口/CAN 初始化，界面照常起来
+            Log.w(TAG, "native serial lib unavailable, skip CAN init (emulator preview)");
+            return 0;
+        }
         openSerialPort();
         openPersistedCanPorts();
 
@@ -57,7 +62,7 @@ public class CanSerialManager {
     }
 
     public boolean sendBytes(byte[] sendBytes) {
-        if (serialPort != null && AppData.isCanData){
+        if (serialPort != null && AppData.isCanData && com.hndl.serialport.SerialPortUtils.nativeAvailable){
             return serialPort.sendUartFunJNI(sendBytes) != -1;
         }else{
             return false;

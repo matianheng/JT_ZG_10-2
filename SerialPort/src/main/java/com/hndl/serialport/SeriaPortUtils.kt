@@ -257,8 +257,14 @@ class SerialPortUtils {
     }
 
     companion object {
-        init {
+        // 模拟器（x86_64）无 arm 原生库时为 false，串口/CAN 整体跳过，只预览界面；真机恒为 true
+        @JvmField
+        val nativeAvailable: Boolean = try {
             System.loadLibrary("can")
+            true
+        } catch (e: UnsatisfiedLinkError) {
+            Log.w("SerialPortUtils", "native lib can not available, serial/CAN disabled (emulator preview)", e)
+            false
         }
     }
     private var callback:((ByteArray)->Unit)?=null
@@ -267,6 +273,7 @@ class SerialPortUtils {
     }
     @OptIn(DelicateCoroutinesApi::class)
     fun openSerialPort(port:String, baud:Int){
+        if (!nativeAvailable) return
         GlobalScope.launch(Dispatchers.IO){
             while(isActive){
                 isOpen = true

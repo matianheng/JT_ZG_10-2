@@ -284,6 +284,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
 
     private void openAhd(){
         mQuectelCameraManager.openCamera(2, 2, 2);
+        if (mQuectelCameraManager.getCarCamera(2) == null) {
+            // 模拟器预览无 AHD 摄像头，跳过预览画面；真机行为不变
+            return;
+        }
         surfaceview1 = new CameraView(mQuectelCameraManager.getCarCamera(2), AppData.ahdChannel);
         surfaceview1.setPreviewSize(1280, 720);
         getSupportFragmentManager().beginTransaction()
