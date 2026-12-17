@@ -279,6 +279,8 @@ class SerialPortUtils {
                 isOpen = true
                 var result = startUartTaskJNI(port,baud)
                 isOpen = false
+                // 打开失败（如模拟器无串口设备）时等 1 秒再重试，避免死循环打爆 CPU；真机正常打开时不触发
+                if (result != 0) delay(1000)
             }
 //            mutex.withLock{
 //                if (isOpen){

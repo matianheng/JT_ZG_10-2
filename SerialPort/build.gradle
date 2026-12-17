@@ -10,8 +10,9 @@ android {
     defaultConfig {
         minSdk 28
         ndk {
-            // 原生串口库只编 arm；x86_64 模拟器预览不带此库，加载失败由代码容错跳过
-            abiFilters "armeabi-v7a", "arm64-v8a"
+            // x86_64 供模拟器预览：CMake 同步编 x86_64 版 libcan 打进 APK，
+            // 否则包内无 x86_64 原生库，Studio 仍报 APK 不支持 x86_64；真机仍走 arm 包
+            abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
         }
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
