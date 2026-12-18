@@ -195,7 +195,7 @@ public class CalibActivity extends BaseActivity {
     private LinearLayout stickyHeader;
     // 列宽权重: 表头与每行共用同一套, 保证上下对齐
     private static final float[] COL_W = {0.55f,0.55f,0.75f,0.65f,0.65f,0.85f,0.85f,0.75f,0.75f,0.75f,0.95f,1.15f,1.0f};
-    private static final String[] HEADERS = {"序号","臂节","臂长","角度","砝码","实时长","实时角","P1","P2","实重","幅度","测量","操作"};
+    private static final String[] HEADERS = {"序号","臂节","臂长","角度","实际重量","实时长","实时角","P1","P2","实重","幅度","测量","操作"};
     private LinearLayout makeHeader() {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL); h.setPadding(16,8,16,8);
@@ -224,6 +224,7 @@ public class CalibActivity extends BaseActivity {
     private final Button[] rowBtn = new Button[ROWS.length];
     private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
     private final EditText[] rowMeas = new EditText[ROWS.length];
+    private final EditText[] rowWeight = new EditText[ROWS.length];
     private int cur = 0;
     private Button btnRestore;
     // 删除栈: 逗号分隔的行号(0起), 持久化; 已删行=栈中行, 数据保留不擦, 恢复即弹出
@@ -340,6 +341,14 @@ public class CalibActivity extends BaseActivity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0,5,0,5); row.setLayoutParams(lp);
             for (int c = 0; c < 11; c++) { rowCells[i][c] = makeCell(COL_W[c]); row.addView(rowCells[i][c]); }
+            rowCells[i][4].setVisibility(View.GONE);
+            EditText wt = new EditText(this); wt.setTextSize(19); wt.setTextColor(Color.WHITE);
+            wt.setGravity(android.view.Gravity.CENTER);
+            wt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            wt.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[4]));
+            wt.setText(sp.getString("weight_" + idx, ROWS[idx][3] + ""));
+            rowWeight[i] = wt;
+            row.addView(wt, 5);
             Button btn = new Button(this); btn.setText("保存");
             btn.setTextColor(Color.rgb(16,24,40)); btn.setTextSize(18);
             GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.rgb(255,196,0)); bg.setCornerRadius(12); btn.setBackground(bg);
@@ -535,7 +544,7 @@ public class CalibActivity extends BaseActivity {
     private void saveRow(int idx) {
         String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+rowMeas[idx].getText().toString()+"m 高度"+AppData.heightValue+"m";
         cur = nextAlive(idx + 1);
-        sp.edit().putString("meas_" + idx, rowMeas[idx].getText().toString()).putString("row_" + idx, val).putInt("cur_row", cur).apply();
+        sp.edit().putString("weight_" + idx, rowWeight[idx].getText().toString()).putString("meas_" + idx, rowMeas[idx].getText().toString()).putString("row_" + idx, val).putInt("cur_row", cur).apply();
         int ampCm = (int)(AppData.amplitudeValue * 100);
         int hCm = (int)(AppData.heightValue * 100);
         byte[] data = new byte[]{(byte)0x23, 0x30, 0x20, (byte)(idx + 1),
