@@ -3,6 +3,7 @@ import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.View;
 import android.widget.*;
 import com.hndl.ui.AppData;
@@ -205,6 +206,13 @@ public class CalibActivity extends Activity {
         root.addView(btnReset);
         sv = new ScrollView(this); sv.addView(root); setContentView(sv);
         refresh();
+        final Handler live = new Handler();
+        live.post(new Runnable() { @Override public void run() {
+            tvHead.setText("实时 臂长" + PersistentData.l1 + " 角度" + PersistentData.a
+                + " 实重" + PersistentData.actual_weight + "t 幅度" + AppData.amplitudeValue
+                + "m 高度" + AppData.heightValue + "m 臂节" + AppData.sectionArm);
+            live.postDelayed(this, 500);
+        }});
         sv.post(() -> scrollToCur());
     }
     private void saveRow(int idx) {
