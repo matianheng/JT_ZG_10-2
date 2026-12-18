@@ -156,13 +156,17 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         initView();
         homeExactView = HomeExactView.init(this);
         if (homeExactView != null) {
-            final float[] downXY = new float[2];
+            final Handler logoHandler = new Handler();
+            final Runnable logoLongPress = () -> ActivityUtils.startActivity(CalibActivity.class);
             homeExactView.setOnTouchListener((v, e) -> {
-                if (e.getAction() == MotionEvent.ACTION_DOWN) { downXY[0] = e.getX(); downXY[1] = e.getY(); }
-                return false;
-            });
-            homeExactView.setOnLongClickListener(v -> {
-                if (downXY[0] < 350 && downXY[1] < 180) { ActivityUtils.startActivity(CalibActivity.class); return true; }
+                boolean inLogo = e.getX() < 260 && e.getY() < 120;
+                if (e.getAction() == MotionEvent.ACTION_DOWN && inLogo) {
+                    logoHandler.postDelayed(logoLongPress, 600);
+                } else if (e.getAction() == MotionEvent.ACTION_UP
+                        || e.getAction() == MotionEvent.ACTION_CANCEL
+                        || (e.getAction() == MotionEvent.ACTION_MOVE && !inLogo)) {
+                    logoHandler.removeCallbacks(logoLongPress);
+                }
                 return false;
             });
         }
