@@ -168,7 +168,6 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         }
     }
 
-    @Override
     private void initCanFilter() {
         byte[] dataFilter = new byte[]{(byte) 0x30, 0x30, 0x30, 0x31, (byte) 0x31, (byte) 0x34, (byte) 0x30, 0x30,0x32,
                 (byte) 0x30, (byte) 0x38, 0x37,0x36,(byte) 0x34, (byte) 0x30, 0x38,0x37,(byte) 0x37, (byte) 0x46, 0x37,0x43};
