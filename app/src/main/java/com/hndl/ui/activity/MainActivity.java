@@ -155,6 +155,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         initCanFilter();
         initView();
         homeExactView = HomeExactView.init(this);
+        if (homeExactView != null) homeExactView.setOnLongClickListener(v -> { ActivityUtils.startActivity(CalibActivity.class); return true; });
         initData();
         runCan("224");
         runCan("WorkHours");
