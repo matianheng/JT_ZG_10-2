@@ -2,6 +2,7 @@ package com.hndl.ui.activity;
 
 import static com.hndl.ui.AppData.canSerialManager;
 import static com.hndl.ui.utils.MyUtils.constructSerialData;
+import static com.hndl.ui.utils.MyUtils.constructSerialFilter;
 import static com.hndl.ui.utils.MyUtils.getInteger;
 
 import android.content.Intent;
@@ -145,6 +146,13 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                 .init();
         byte[] data = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, 0x00};
         canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x01, data));
+        // 直进首页: 补原 Splash/Confirm 初始化
+        AppData.getInstance().modelType = MMKVUtils.getInstance().decodeInt("modelType");
+        if (AppData.getInstance().modelType == 0) AppData.getInstance().modelType = 2;
+        AppData.getInstance().workHours = MMKVUtils.getInstance().decodeInt("workHours");
+        AppData.isCanData = true;
+        isConfirm = true;
+        initCanFilter();
         initView();
         homeExactView = HomeExactView.init(this);
         initData();
@@ -161,6 +169,71 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     }
 
     @Override
+    private void initCanFilter() {
+        byte[] dataFilter = new byte[]{(byte) 0x30, 0x30, 0x30, 0x31, (byte) 0x31, (byte) 0x34, (byte) 0x30, 0x30,0x32,
+                (byte) 0x30, (byte) 0x38, 0x37,0x36,(byte) 0x34, (byte) 0x30, 0x38,0x37,(byte) 0x37, (byte) 0x46, 0x37,0x43};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x30, 0x31, 0x30, 0x31, (byte) 0x31, (byte) 0x34, (byte) 0x30, 0x30,0x37,
+                (byte) 0x37, (byte) 0x46, 0x37,0x43,(byte) 0x43, (byte) 0x38, 0x36,0x39,(byte) 0x39, (byte) 0x46, 0x46,0x45};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x30, 0x32, 0x30, 0x31, (byte) 0x31, (byte) 0x43, (byte) 0x38, 0x45,0x39,
+                (byte) 0x39, (byte) 0x46, 0x46,0x45,(byte) 0x00, (byte) 0x00, 0x00,0x00,(byte) 0x00, (byte) 0x00, 0x00,0x00};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x31, 0x45, 0x30, 0x31, (byte) 0x30, (byte) 0x30, (byte) 0x30, 0x31,0x42,
+                (byte) 0x30, (byte) 0x30, 0x39,0x33,(byte) 0x30, (byte) 0x30, 0x44,0x33,(byte) 0x30, (byte) 0x30, 0x33,0x35};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x31, 0x46, 0x30, 0x31, (byte) 0x30, (byte) 0x30, (byte) 0x30, 0x35,0x35,
+                (byte) 0x30, (byte) 0x30, 0x37,0x35,(byte) 0x30, (byte) 0x30, 0x39,0x35,(byte) 0x30, (byte) 0x30, 0x33,0x33};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x31, 0x31, 0x31, 0x31, (byte) 0x30, (byte) 0x30, (byte) 0x30, 0x35,0x33,
+                (byte) 0x30, (byte) 0x30, 0x37,0x33,(byte) 0x30, (byte) 0x30, 0x42,0x35,(byte) 0x30, (byte) 0x30, 0x39,0x37};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x31, 0x32, 0x31, 0x31, (byte) 0x30, (byte) 0x30, (byte) 0x30, 0x42,0x37,
+                (byte) 0x30, (byte) 0x30, 0x44,0x37,(byte) 0x30, (byte) 0x30, 0x46,0x37,(byte) 0x30, (byte) 0x30, 0x31,0x45};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x31, 0x33, 0x31, 0x31, (byte) 0x30, (byte) 0x30, (byte) 0x30, 0x46,0x33,
+                (byte) 0x30, (byte) 0x30, 0x44,0x39,(byte) 0x30, (byte) 0x30, 0x33,0x45,(byte) 0x30, (byte) 0x30, 0x35,0x34};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+
+        dataFilter = new byte[]{(byte) 0x31, 0x34, 0x31, 0x31, (byte) 0x30, (byte) 0x30, (byte) 0x30, 0x44,0x39,
+                (byte) 0x30, (byte) 0x30, 0x31,0x38,(byte) 0x30, (byte) 0x30, 0x44,0x35,(byte) 0x00, (byte) 0x00, 0x00,0x00};
+        canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
+    }
+
+//    private byte[] canData_584;
+//    @Override
+//    public void getCanData_584(byte[] canData) {
+//        super.getCanData_584(canData);
+//        if (!Arrays.equals(canData, canData_584)) {
+//            ThreadUtils.runOnUiThread(() -> {
+//                canData_584 = canData;
+//                if (canData[0] == 0x60 && canData[1] == 0x22 && canData[2] == 0x20 && canData[3] == 0x01) {
+//                    AppData.modelType=getInteger(canData[4]);
+//                    MMKVUtils.getInstance().encode("modelType", AppData.modelType);
+//                }
+//            });
+//        }
+//    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // 是否触发按键为back键
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            //onBackPressed();
+            return true;
+        } else {// 如果不是back键正常响应
+            return super.onKeyDown(keyCode, event);
+        }
+    }
+}    }
+
     public void initView() {
 
         clTop = findViewById(R.id.cl_top);
