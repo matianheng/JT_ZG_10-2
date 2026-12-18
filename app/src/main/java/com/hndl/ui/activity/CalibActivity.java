@@ -278,8 +278,8 @@ public class CalibActivity extends BaseActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
         root.setBackgroundColor(Color.rgb(16,24,40));
-        tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
         LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
+        tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); rowsBox.addView(tvCount);
         StructDiagramView diagram = new StructDiagramView(this);
         diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 560));
         rowsBox.addView(diagram);
@@ -314,13 +314,13 @@ public class CalibActivity extends BaseActivity {
             clp.setMargins(4,4,4,4); cell.setLayoutParams(clp);
             structRow.addView(cell);
         }
-        tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); root.addView(tvHead);
+        tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); rowsBox.addView(tvHead);
         LinearLayout measRow = new LinearLayout(this); measRow.setOrientation(LinearLayout.HORIZONTAL);
         TextView measLab = new TextView(this); measLab.setText("测量幅度(m)手填: "); measLab.setTextSize(20); measLab.setTextColor(Color.WHITE);
         etMeasAmp = new EditText(this); etMeasAmp.setTextSize(22); etMeasAmp.setTextColor(Color.WHITE);
         etMeasAmp.setHint("如 5.5"); etMeasAmp.setHintTextColor(Color.rgb(148,163,184));
         etMeasAmp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        measRow.addView(measLab); measRow.addView(etMeasAmp); root.addView(measRow);
+        measRow.addView(measLab); measRow.addView(etMeasAmp); rowsBox.addView(measRow);
         LinearLayout ioRow = new LinearLayout(this); ioRow.setOrientation(LinearLayout.HORIZONTAL);
         Button btnExport = new Button(this); btnExport.setText("导出(二维码下载Excel)");
         btnExport.setOnClickListener(v -> exportData());
