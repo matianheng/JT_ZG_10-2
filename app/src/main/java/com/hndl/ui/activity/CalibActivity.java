@@ -3,6 +3,7 @@ import com.hndl.ui.base.BaseActivity;
 import com.hndl.ui.utils.MyUtils;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
@@ -184,6 +185,7 @@ public class CalibActivity extends BaseActivity {
     private SharedPreferences sp;
     private ScrollView sv;
     private TextView tvHead;
+    private TextView tvCount;
     private final TextView[] rowTv = new TextView[ROWS.length];
     private final Button[] rowBtn = new Button[ROWS.length];
     private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
@@ -194,18 +196,24 @@ public class CalibActivity extends BaseActivity {
         if (sp.getInt("fmt", 0) != 2) { sp.edit().clear().putInt("fmt", 2).apply(); }
         cur = sp.getInt("cur_row", 0);
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL); root.setPadding(24,24,24,24);
-        tvHead = new TextView(this); tvHead.setTextSize(24); root.addView(tvHead);
-        TextView cols = new TextView(this); cols.setTextSize(18);
+        root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
+        root.setBackgroundColor(Color.rgb(16,24,40));
+        tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
+        tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); root.addView(tvHead);
+        TextView cols = new TextView(this); cols.setTextSize(17); cols.setTextColor(Color.rgb(148,163,184)); cols.setPadding(12,8,12,8);
         cols.setText("序号  臂节  臂长  角度  砝码   实测(臂长/角度/实重/幅度)        操作");
         root.addView(cols);
         for (int i = 0; i < ROWS.length; i++) {
             final int idx = i;
             LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(8,10,8,10);
-            TextView tv = new TextView(this); tv.setTextSize(20);
+            row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(16,14,16,14);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0,5,0,5); row.setLayoutParams(lp);
+            TextView tv = new TextView(this); tv.setTextSize(20); tv.setTextColor(Color.rgb(226,232,240));
             tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             Button btn = new Button(this); btn.setText("保存");
+            btn.setTextColor(Color.rgb(16,24,40)); btn.setTextSize(18);
+            GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.rgb(255,196,0)); bg.setCornerRadius(12); btn.setBackground(bg);
             btn.setOnClickListener(v -> saveRow(idx));
             row.addView(tv); row.addView(btn);
             row.setOnClickListener(v -> { cur = idx; sp.edit().putInt("cur_row", cur).apply(); refresh(); });
@@ -247,10 +255,13 @@ public class CalibActivity extends BaseActivity {
             float[] r = ROWS[i];
             rowTv[i].setText((i + 1) + "   " + (int)r[0] + "节  " + r[1] + "m  " + (int)r[2] + "°  " + r[3] + "t   "
                 + (saved == null ? (i == cur ? "← 当前行, 摆到姿态停稳后点保存" : "") : "已存 " + saved));
-            rowLayout[i].setBackgroundColor(i == cur ? Color.rgb(255, 243, 180) : Color.TRANSPARENT);
+            GradientDrawable card = new GradientDrawable(); card.setCornerRadius(16);
+            card.setColor(i == cur ? Color.rgb(51,65,85) : Color.rgb(30,41,59));
+            if (i == cur) card.setStroke(3, Color.rgb(255,196,0));
+            rowLayout[i].setBackground(card);
             rowBtn[i].setText(saved == null ? "保存" : "重存");
         }
-        tvHead.setText("自标定采集表  已存 " + done + "/" + ROWS.length
+        tvCount.setText("自标定采集表  已存 " + done + "/" + ROWS.length
             + (cur < ROWS.length ? "  当前第" + (cur + 1) + "行" : "  全部录完"));
     }
 }
