@@ -216,8 +216,7 @@ public class CalibActivity extends BaseActivity {
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
-            tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa
-实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
+            tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa\n实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
             live.postDelayed(this, 500);
         }});
         sv.post(() -> scrollToCur());
