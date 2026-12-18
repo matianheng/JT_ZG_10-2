@@ -190,7 +190,37 @@ public class CalibActivity extends BaseActivity {
     private TextView tvHead;
     private TextView tvCount;
     private EditText etMeasAmp;
-    private final TextView[] rowTv = new TextView[ROWS.length];
+    private final TextView[][] rowCells = new TextView[ROWS.length][11];
+    private LinearLayout headerInScroll;
+    private LinearLayout stickyHeader;
+    // 列宽权重: 表头与每行共用同一套, 保证上下对齐
+    private static final float[] COL_W = {0.55f,0.55f,0.75f,0.65f,0.65f,0.85f,0.85f,0.75f,0.75f,0.75f,0.95f,1.15f,1.0f};
+    private static final String[] HEADERS = {"序号","臂节","臂长","角度","砝码","实时长","实时角","P1","P2","实重","幅度","测量","操作"};
+    private LinearLayout makeHeader() {
+        LinearLayout h = new LinearLayout(this);
+        h.setOrientation(LinearLayout.HORIZONTAL); h.setPadding(16,8,16,8);
+        h.setBackgroundColor(Color.rgb(30,41,59));
+        for (int c = 0; c < HEADERS.length; c++) {
+            TextView t = new TextView(this); t.setText(HEADERS[c]); t.setTextSize(16);
+            t.setTextColor(Color.rgb(148,163,184)); t.setGravity(android.view.Gravity.CENTER);
+            t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[c]));
+            h.addView(t);
+        }
+        return h;
+    }
+    private TextView makeCell(float w) {
+        TextView t = new TextView(this); t.setTextSize(19); t.setTextColor(Color.rgb(226,232,240));
+        t.setGravity(android.view.Gravity.CENTER); t.setSingleLine(true);
+        t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w));
+        return t;
+    }
+    private static String pick(String saved, String key) {
+        if (saved == null) return "";
+        int i = saved.indexOf(key); if (i < 0) return "";
+        int j = i + key.length(); StringBuilder sb = new StringBuilder();
+        while (j < saved.length() && "0123456789.-".indexOf(saved.charAt(j)) >= 0) sb.append(saved.charAt(j++));
+        return sb.toString();
+    }
     private final Button[] rowBtn = new Button[ROWS.length];
     private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
     private final EditText[] rowMeas = new EditText[ROWS.length];
@@ -251,43 +281,54 @@ public class CalibActivity extends BaseActivity {
             it.setType("*/*"); startActivityForResult(it, 77);
         });
         ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
-        TextView cols = new TextView(this); cols.setTextSize(17); cols.setTextColor(Color.rgb(148,163,184)); cols.setPadding(12,8,12,8);
-        cols.setText("序号 臂节 臂长 角度 砝码 | 实时: 臂长 角度 P1 P2 实重 计算幅度 | 测量幅度手填 | 操作");
-        root.addView(cols);
+        headerInScroll = makeHeader();
+        rowsBox.addView(headerInScroll);
         for (int i = 0; i < ROWS.length; i++) {
             final int idx = i;
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL); row.setPadding(16,14,16,14);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0,5,0,5); row.setLayoutParams(lp);
-            TextView tv = new TextView(this); tv.setTextSize(20); tv.setTextColor(Color.rgb(226,232,240));
-            tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            for (int c = 0; c < 11; c++) { rowCells[i][c] = makeCell(COL_W[c]); row.addView(rowCells[i][c]); }
             Button btn = new Button(this); btn.setText("保存");
             btn.setTextColor(Color.rgb(16,24,40)); btn.setTextSize(18);
             GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.rgb(255,196,0)); bg.setCornerRadius(12); btn.setBackground(bg);
             btn.setOnClickListener(v -> saveRow(idx));
             EditText meas = new EditText(this); meas.setTextSize(19); meas.setTextColor(Color.WHITE);
-            meas.setHint("测量幅度"); meas.setHintTextColor(Color.rgb(148,163,184));
+            meas.setHint("0.0"); meas.setHintTextColor(Color.rgb(148,163,184));
+            meas.setGravity(android.view.Gravity.CENTER);
             meas.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-            meas.setLayoutParams(new LinearLayout.LayoutParams(190, LinearLayout.LayoutParams.WRAP_CONTENT));
+            meas.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[11]));
             meas.setText(sp.getString("meas_" + idx, ""));
             rowMeas[i] = meas;
-            row.addView(tv); row.addView(meas); row.addView(btn);
+            btn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[12]));
+            row.addView(meas); row.addView(btn);
             row.setOnClickListener(v -> { cur = idx; sp.edit().putInt("cur_row", cur).apply(); refresh(); });
-            rowTv[i] = tv; rowBtn[i] = btn; rowLayout[i] = row;
+            rowBtn[i] = btn; rowLayout[i] = row;
             rowsBox.addView(row);
         }
         Button btnReset = new Button(this); btnReset.setText("清空重采");
         btnReset.setOnClickListener(v -> { sp.edit().clear().apply(); cur = 0; refresh(); });
         rowsBox.addView(btnReset);
         sv = new ScrollView(this); sv.addView(rowsBox);
-        sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(sv); setContentView(root);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        frame.addView(sv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        stickyHeader = makeHeader(); stickyHeader.setVisibility(View.GONE);
+        frame.addView(stickyHeader, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP));
+        // 表头随页面滚动, 滚到顶部后吸顶固定; 滚回去恢复
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) ->
+            stickyHeader.setVisibility(y >= headerInScroll.getTop() ? View.VISIBLE : View.GONE));
+        root.addView(frame); setContentView(root);
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
             tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa\n实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
-            if (cur < ROWS.length) rowTv[cur].setText((cur+1)+"   "+(int)ROWS[cur][0]+"节  "+ROWS[cur][1]+"m  "+(int)ROWS[cur][2]+"°  "+ROWS[cur][3]+"t   实时 臂长"+liveLen+" 角度"+liveAng+" P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 幅度"+AppData.amplitudeValue+"m");
+            if (cur < ROWS.length) {
+                rowCells[cur][5].setText(liveLen); rowCells[cur][6].setText(liveAng);
+                rowCells[cur][7].setText(liveP1); rowCells[cur][8].setText(liveP2);
+                rowCells[cur][9].setText(liveAw); rowCells[cur][10].setText(AppData.amplitudeValue + "");
+            }
             live.postDelayed(this, 500);
         }});
         sv.post(() -> scrollToCur());
@@ -386,8 +427,17 @@ public class CalibActivity extends BaseActivity {
             String saved = sp.getString("row_" + i, null);
             if (saved != null) done++;
             float[] r = ROWS[i];
-            rowTv[i].setText((i + 1) + "   " + (int)r[0] + "节  " + r[1] + "m  " + (int)r[2] + "°  " + r[3] + "t   "
-                + (saved == null ? (i == cur ? "← 当前行, 摆到姿态停稳后点保存" : "") : "已存 " + saved));
+            rowCells[i][0].setText((i + 1) + "");
+            rowCells[i][1].setText((int)r[0] + "");
+            rowCells[i][2].setText(r[1] + "");
+            rowCells[i][3].setText((int)r[2] + "");
+            rowCells[i][4].setText(r[3] + "");
+            rowCells[i][5].setText(pick(saved, "臂长"));
+            rowCells[i][6].setText(pick(saved, "角度"));
+            rowCells[i][7].setText(pick(saved, "P1="));
+            rowCells[i][8].setText(pick(saved, "P2="));
+            rowCells[i][9].setText(pick(saved, "实重"));
+            rowCells[i][10].setText(pick(saved, "计算幅度"));
             GradientDrawable card = new GradientDrawable(); card.setCornerRadius(16);
             card.setColor(i == cur ? Color.rgb(51,65,85) : Color.rgb(30,41,59));
             if (i == cur) card.setStroke(3, Color.rgb(255,196,0));
