@@ -205,7 +205,7 @@ public class CalibActivity extends BaseActivity {
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
         StructDiagramView diagram = new StructDiagramView(this);
-        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 420));
+        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 240));
         root.addView(diagram);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
         tvStruct.setText("结构参数(可手填, 自动保存):");
@@ -218,7 +218,7 @@ public class CalibActivity extends BaseActivity {
             {"P下铰到地Y","2.73"},{"钢绳kg/m","0.6932"},{"主倍率","6"},{"副倍率","1"}};
         LinearLayout structRow = null;
         for (int si = 0; si < structDefs.length; si++) {
-            if (si % 5 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); root.addView(structRow); }
+            if (si % 8 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); root.addView(structRow); }
             final String key = "struct_" + structDefs[si][0];
             TextView lab = new TextView(this); lab.setText(structDefs[si][0]); lab.setTextSize(16); lab.setTextColor(Color.rgb(148,163,184));
             EditText et = new EditText(this); et.setTextSize(18); et.setTextColor(Color.WHITE);
@@ -241,6 +241,15 @@ public class CalibActivity extends BaseActivity {
         etMeasAmp.setHint("如 5.5"); etMeasAmp.setHintTextColor(Color.rgb(148,163,184));
         etMeasAmp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         measRow.addView(measLab); measRow.addView(etMeasAmp); root.addView(measRow);
+        LinearLayout ioRow = new LinearLayout(this); ioRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button btnExport = new Button(this); btnExport.setText("导出(二维码下载Excel)");
+        btnExport.setOnClickListener(v -> exportData());
+        Button btnImport = new Button(this); btnImport.setText("导入(选手机上的文件)");
+        btnImport.setOnClickListener(v -> {
+            android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+            it.setType("*/*"); startActivityForResult(it, 77);
+        });
+        ioRow.addView(btnExport); ioRow.addView(btnImport); root.addView(ioRow);
         TextView cols = new TextView(this); cols.setTextSize(17); cols.setTextColor(Color.rgb(148,163,184)); cols.setPadding(12,8,12,8);
         cols.setText("序号 臂节 臂长 角度 砝码 | 实时: 臂长 角度 P1 P2 实重 计算幅度 | 测量幅度手填 | 操作");
         root.addView(cols);
@@ -282,6 +291,80 @@ public class CalibActivity extends BaseActivity {
             live.postDelayed(this, 500);
         }});
         sv.post(() -> scrollToCur());
+    }
+
+    private String buildCsv() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("\uFEFF序号,臂节,臂长,角度,砝码,采集数据,测量幅度\n");
+        for (int i = 0; i < ROWS.length; i++) {
+            sb.append(i+1).append(",").append((int)ROWS[i][0]).append(",").append(ROWS[i][1]).append(",")
+              .append((int)ROWS[i][2]).append(",").append(ROWS[i][3]).append(",\"")
+              .append(sp.getString("row_"+i,"")).append("\",").append(sp.getString("meas_"+i,"")).append("\n");
+        }
+        for (String k : sp.getAll().keySet()) if (k.startsWith("struct_"))
+            sb.append("STRUCT,").append(k).append(",").append(sp.getString(k,"")).append("\n");
+        return sb.toString();
+    }
+    private void exportData() {
+        final String csv = buildCsv();
+        new Thread(() -> {
+            try {
+                java.net.ServerSocket ss = new java.net.ServerSocket(18080);
+                String ip = "127.0.0.1";
+                java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();
+                while (en.hasMoreElements()) {
+                    java.util.Enumeration<java.net.InetAddress> addrs = en.nextElement().getInetAddresses();
+                    while (addrs.hasMoreElements()) { java.net.InetAddress a = addrs.nextElement();
+                        if (!a.isLoopbackAddress() && a instanceof java.net.Inet4Address) ip = a.getHostAddress(); }
+                }
+                final String url = "http://" + ip + ":18080/calib.csv";
+                runOnUiThread(() -> showQr(url));
+                while (true) {
+                    java.net.Socket sock = ss.accept();
+                    byte[] body = csv.getBytes("UTF-8");
+                    java.io.OutputStream out = sock.getOutputStream();
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                    out.write(body); out.flush(); sock.close();
+                }
+            } catch (Exception e) { runOnUiThread(() -> tvCount.setText("导出失败: " + e.getMessage())); }
+        }).start();
+    }
+    private void showQr(String url) {
+        try {
+            com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
+                .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 520, 520);
+            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(520, 520, android.graphics.Bitmap.Config.RGB_565);
+            for (int x = 0; x < 520; x++) for (int y = 0; y < 520; y++)
+                bmp.setPixel(x, y, m.get(x, y) ? Color.BLACK : Color.WHITE);
+            ImageView iv = new ImageView(this); iv.setImageBitmap(bmp);
+            new android.app.AlertDialog.Builder(this).setTitle("手机连同一热点扫码下载\n" + url).setView(iv)
+                .setPositiveButton("关闭", null).show();
+        } catch (Exception e) { tvCount.setText("二维码生成失败 " + url); }
+    }
+    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 77 || res != RESULT_OK || data == null) return;
+        new Thread(() -> {
+            try {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    getContentResolver().openInputStream(data.getData()), "UTF-8"));
+                String line; int n = 0;
+                while ((line = br.readLine()) != null) {
+                    if (line.startsWith("STRUCT,")) {
+                        String[] f = line.split(",", 3);
+                        if (f.length == 3) sp.edit().putString(f[1], f[2]).apply();
+                    } else {
+                        String[] f = line.split(",", 7);
+                        try { int idx = Integer.parseInt(f[0].trim()) - 1;
+                            if (idx >= 0 && idx < ROWS.length && f.length >= 7) {
+                                sp.edit().putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); n++;
+                            } } catch (Exception ignored) {}
+                    }
+                }
+                final int cnt = n;
+                runOnUiThread(() -> { refresh(); tvCount.setText("导入完成 " + cnt + " 行, 重进本页刷新结构参数"); });
+            } catch (Exception e) { runOnUiThread(() -> tvCount.setText("导入失败: " + e.getMessage())); }
+        }).start();
     }
     private void saveRow(int idx) {
         String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+rowMeas[idx].getText().toString()+"m 高度"+AppData.heightValue+"m";
