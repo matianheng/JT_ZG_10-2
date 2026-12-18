@@ -235,9 +235,6 @@ public class CalibActivity extends BaseActivity {
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
         LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
-        StructDiagramView diagram = new StructDiagramView(this);
-        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 240));
-        rowsBox.addView(diagram);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
         tvStruct.setText("结构参数(可手填, 自动保存):");
         rowsBox.addView(tvStruct);
@@ -249,10 +246,12 @@ public class CalibActivity extends BaseActivity {
             {"P下铰到地Y","2.73"},{"钢绳kg/m","0.6932"},{"主倍率","6"},{"副倍率","1"}};
         LinearLayout structRow = null;
         for (int si = 0; si < structDefs.length; si++) {
-            if (si % 8 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); rowsBox.addView(structRow); }
+            if (si % 4 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); rowsBox.addView(structRow); }
             final String key = "struct_" + structDefs[si][0];
-            TextView lab = new TextView(this); lab.setText(structDefs[si][0]); lab.setTextSize(16); lab.setTextColor(Color.rgb(148,163,184));
-            EditText et = new EditText(this); et.setTextSize(18); et.setTextColor(Color.WHITE);
+            TextView lab = new TextView(this); lab.setText(structDefs[si][0]); lab.setTextSize(17); lab.setTextColor(Color.rgb(148,163,184));
+            lab.setSingleLine(true);
+            EditText et = new EditText(this); et.setTextSize(19); et.setTextColor(Color.WHITE);
+            et.setSingleLine(true); et.setGravity(android.view.Gravity.CENTER);
             et.setText(sp.getString(key, structDefs[si][1]));
             et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
             et.addTextChangedListener(new android.text.TextWatcher() {
@@ -261,8 +260,10 @@ public class CalibActivity extends BaseActivity {
                 public void onTextChanged(CharSequence c, int a, int b, int d) {}
             });
             LinearLayout cell = new LinearLayout(this); cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setPadding(10,6,10,6);
             cell.addView(lab); cell.addView(et);
-            cell.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            clp.setMargins(4,4,4,4); cell.setLayoutParams(clp);
             structRow.addView(cell);
         }
         tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); root.addView(tvHead);
@@ -281,6 +282,10 @@ public class CalibActivity extends BaseActivity {
             it.setType("*/*"); startActivityForResult(it, 77);
         });
         ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
+        // 结构示意图在表头上面, 随页面滚走不固定; 表头滚到顶部吸顶
+        StructDiagramView diagram = new StructDiagramView(this);
+        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 240));
+        rowsBox.addView(diagram);
         headerInScroll = makeHeader();
         rowsBox.addView(headerInScroll);
         for (int i = 0; i < ROWS.length; i++) {
