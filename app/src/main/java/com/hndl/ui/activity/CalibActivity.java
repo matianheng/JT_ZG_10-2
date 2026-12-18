@@ -13,6 +13,7 @@ import static com.hndl.ui.utils.MyUtils.constructSerialData;
 /** 自标定采集表: 与JTC12吊载实验表同行序, 每行保存按钮, 存完自动下一行, 断电续采 */
 public class CalibActivity extends BaseActivity {
     private String liveLen="",liveAng="",liveP1="",liveP2="",liveAw="",liveMw="",livePct="";
+    private static int getInteger(byte b){ return b & 0xFF; }
     @Override public void initView() {}
     @Override public void initData() {}
     @Override public void getCanData_194(byte[] d){ liveLen=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; }
