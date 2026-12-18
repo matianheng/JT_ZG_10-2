@@ -204,12 +204,13 @@ public class CalibActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
+        LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
         StructDiagramView diagram = new StructDiagramView(this);
         diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 240));
-        root.addView(diagram);
+        rowsBox.addView(diagram);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
         tvStruct.setText("结构参数(可手填, 自动保存):");
-        root.addView(tvStruct);
+        rowsBox.addView(tvStruct);
         String[][] structDefs = {{"基本臂重t","4.809"},{"钩重t","0.2"},{"油缸活塞径cm","21"},{"油缸轴径cm","16"},
             {"油缸大腔cm²","346.36"},{"油缸小腔cm²","145.30"},{"油缸重t","0.381"},{"最大压力bar","270"},
             {"A基本臂长m","8.8"},{"B上-下铰X","4.9"},{"C下铰-油缸下铰X","1.8"},{"D上-下铰Y","0.385"},
@@ -218,7 +219,7 @@ public class CalibActivity extends BaseActivity {
             {"P下铰到地Y","2.73"},{"钢绳kg/m","0.6932"},{"主倍率","6"},{"副倍率","1"}};
         LinearLayout structRow = null;
         for (int si = 0; si < structDefs.length; si++) {
-            if (si % 8 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); root.addView(structRow); }
+            if (si % 8 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); rowsBox.addView(structRow); }
             final String key = "struct_" + structDefs[si][0];
             TextView lab = new TextView(this); lab.setText(structDefs[si][0]); lab.setTextSize(16); lab.setTextColor(Color.rgb(148,163,184));
             EditText et = new EditText(this); et.setTextSize(18); et.setTextColor(Color.WHITE);
@@ -249,11 +250,10 @@ public class CalibActivity extends BaseActivity {
             android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
             it.setType("*/*"); startActivityForResult(it, 77);
         });
-        ioRow.addView(btnExport); ioRow.addView(btnImport); root.addView(ioRow);
+        ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
         TextView cols = new TextView(this); cols.setTextSize(17); cols.setTextColor(Color.rgb(148,163,184)); cols.setPadding(12,8,12,8);
         cols.setText("序号 臂节 臂长 角度 砝码 | 实时: 臂长 角度 P1 P2 实重 计算幅度 | 测量幅度手填 | 操作");
         root.addView(cols);
-        LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < ROWS.length; i++) {
             final int idx = i;
             LinearLayout row = new LinearLayout(this);
@@ -382,7 +382,6 @@ public class CalibActivity extends BaseActivity {
     }
     private void refresh() {
         int done = 0;
-        LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < ROWS.length; i++) {
             String saved = sp.getString("row_" + i, null);
             if (saved != null) done++;
