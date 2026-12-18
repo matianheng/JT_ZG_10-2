@@ -23,21 +23,20 @@
         tools:targetApi="31" >
         <activity
             android:name=".activity.SplashActivity"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="reverseLandscape"
             android:theme="@style/AppStart">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-<!--                <category android:name="android.intent.category.HOME" />-->
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
         </activity>
         <activity android:name=".activity.CalibActivity" android:screenOrientation="landscape" />
         <activity android:name=".activity.MainActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="reverseLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <activity android:name=".activity.SetUpActvity"
             android:exported="false"
