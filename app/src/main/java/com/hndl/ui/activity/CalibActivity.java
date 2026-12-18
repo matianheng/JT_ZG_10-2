@@ -1,5 +1,6 @@
 package com.hndl.ui.activity;
-import android.app.Activity;
+import com.hndl.ui.base.BaseActivity;
+import com.hndl.ui.utils.MyUtils;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -10,7 +11,14 @@ import com.hndl.ui.AppData;
 import com.hndl.ui.data.PersistentData;
 import static com.hndl.ui.utils.MyUtils.constructSerialData;
 /** 自标定采集表: 与JTC12吊载实验表同行序, 每行保存按钮, 存完自动下一行, 断电续采 */
-public class CalibActivity extends Activity {
+public class CalibActivity extends BaseActivity {
+    private String liveLen="",liveAng="",liveP1="",liveP2="",liveAw="",liveMw="",livePct="";
+    @Override public void initView() {}
+    @Override public void initData() {}
+    @Override public void getCanData_194(byte[] d){ liveLen=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; }
+    @Override public void getCanData_1A4(byte[] d){ liveAng=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; }
+    @Override public void getCanData_1B4(byte[] d){ liveP1=MyUtils.getOneDecimal((getInteger(d[2])+(getInteger(d[3])<<8))*0.01)+""; liveP2=MyUtils.getOneDecimal((getInteger(d[6])+(getInteger(d[7])<<8))*0.01)+""; }
+    @Override public void getCanData_294(byte[] d){ liveMw=MyUtils.getOneDecimal(MyUtils.get16Data(d[0],d[1])*0.01)+""; liveAw=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; livePct=MyUtils.getOneDecimal((getInteger(d[4])+(getInteger(d[5])<<8))*0.01)+""; }
     // {臂节,臂长m,角度,砝码t} 五节100行+六节58行
     static final float[][] ROWS = {
 {5,8.8f,40,0.5f},
@@ -208,22 +216,14 @@ public class CalibActivity extends Activity {
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
-            tvHead.setText("实时 臂长" + PersistentData.l1 + "m 角度" + PersistentData.a + "°"
-                + " P1大腔" + PersistentData.p1 + " P2小腔" + PersistentData.p2
-                + "\n实重" + PersistentData.actual_weight + "t 额定" + PersistentData.frontal_weight
-                + "t 力矩" + PersistentData.moment_percentage + "% 幅度" + AppData.amplitudeValue
-                + "m 高度" + AppData.heightValue + "m 臂节" + AppData.sectionArm);
+            tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa
+实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
             live.postDelayed(this, 500);
         }});
         sv.post(() -> scrollToCur());
     }
     private void saveRow(int idx) {
-        String val = "len=" + PersistentData.l1 + ",ang=" + PersistentData.a
-            + ",p1=" + PersistentData.p1 + ",p2=" + PersistentData.p2
-            + ",amp=" + AppData.amplitudeValue + ",h=" + AppData.heightValue
-            + ",aw=" + PersistentData.actual_weight + ",mw=" + PersistentData.frontal_weight
-            + ",pct=" + PersistentData.moment_percentage
-            + ",sec=" + AppData.sectionArm + ",model=" + AppData.modelType;
+        String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m";
         sp.edit().putString("row_" + idx, val).putInt("cur_row", idx + 1).apply();
         int ampCm = (int)(AppData.amplitudeValue * 100);
         int hCm = (int)(AppData.heightValue * 100);
