@@ -225,11 +225,56 @@ public class CalibActivity extends BaseActivity {
     private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
     private final EditText[] rowMeas = new EditText[ROWS.length];
     private int cur = 0;
+    private Button btnRestore;
+    // 删除栈: 逗号分隔的行号(0起), 持久化; 已删行=栈中行, 数据保留不擦, 恢复即弹出
+    private java.util.ArrayList<Integer> delStack() {
+        java.util.ArrayList<Integer> out = new java.util.ArrayList<>();
+        String v = sp.getString("del_stack", "");
+        if (!v.isEmpty()) for (String t : v.split(",")) try { out.add(Integer.parseInt(t.trim())); } catch (Exception ignored) {}
+        return out;
+    }
+    private void saveDelStack(java.util.ArrayList<Integer> st) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < st.size(); i++) { if (i > 0) sb.append(","); sb.append(st.get(i)); }
+        sp.edit().putString("del_stack", sb.toString()).apply();
+    }
+    private boolean isDeleted(int idx) { return delStack().contains(idx); }
+    private int nextAlive(int from) {
+        java.util.ArrayList<Integer> st = delStack();
+        for (int i = Math.max(from, 0); i < ROWS.length; i++) if (!st.contains(i)) return i;
+        return ROWS.length;
+    }
+    private void confirmDelete(final int idx) {
+        float[] r = ROWS[idx];
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("删除第" + (idx + 1) + "行?")
+            .setMessage((int)r[0] + "节 臂长" + r[1] + "m 角度" + (int)r[2] + "° 砝码" + r[3] + "t\n删除后立即保存, 底部按钮可恢复")
+            .setPositiveButton("删除", (d, w) -> doDelete(idx))
+            .setNegativeButton("取消", null).show();
+    }
+    private void doDelete(int idx) {
+        java.util.ArrayList<Integer> st = delStack();
+        if (!st.contains(idx)) { st.add(idx); saveDelStack(st); }
+        if (cur == idx) {
+            cur = nextAlive(idx + 1);
+            if (cur >= ROWS.length) { for (int i = idx - 1; i >= 0; i--) if (!isDeleted(i)) { cur = i; break; } }
+            sp.edit().putInt("cur_row", cur).apply();
+        }
+        refresh();
+    }
+    private void restoreLast() {
+        java.util.ArrayList<Integer> st = delStack();
+        if (st.isEmpty()) { tvCount.setText("没有可恢复的行"); return; }
+        int idx = st.remove(st.size() - 1); saveDelStack(st);
+        cur = idx; sp.edit().putInt("cur_row", cur).apply();
+        refresh(); scrollToCur();
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = getSharedPreferences("calib", MODE_PRIVATE);
         if (sp.getInt("fmt", 0) != 2) { sp.edit().clear().putInt("fmt", 2).apply(); }
         cur = sp.getInt("cur_row", 0);
+        if (cur < ROWS.length && isDeleted(cur)) cur = nextAlive(cur);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
         root.setBackgroundColor(Color.rgb(16,24,40));
@@ -309,11 +354,37 @@ public class CalibActivity extends BaseActivity {
             btn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[12]));
             row.addView(meas); row.addView(btn);
             row.setOnClickListener(v -> { cur = idx; sp.edit().putInt("cur_row", cur).apply(); refresh(); });
+            // 左滑删除: 横向滑动占主导才触发, 纵向滚动优先; 输入框/按钮区域不触发
+            final float[] down = new float[2]; final boolean[] swiped = new boolean[1];
+            row.setOnTouchListener((v, e) -> {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        down[0] = e.getRawX(); down[1] = e.getRawY(); swiped[0] = false; return false;
+                    case android.view.MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - down[0], dy = e.getRawY() - down[1];
+                        if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                            swiped[0] = true;
+                            v.getParent().requestDisallowInterceptTouchEvent(true);
+                            v.setTranslationX(Math.max(dx, -260f));
+                            return true;
+                        }
+                        return false;
+                    }
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL: {
+                        float dx = e.getRawX() - down[0];
+                        v.animate().translationX(0f).setDuration(160).start();
+                        if (swiped[0] && dx < -140 && e.getActionMasked() == android.view.MotionEvent.ACTION_UP) confirmDelete(idx);
+                        return swiped[0];
+                    }
+                    default: return false;
+                }
+            });
             rowBtn[i] = btn; rowLayout[i] = row;
             rowsBox.addView(row);
         }
         Button btnReset = new Button(this); btnReset.setText("清空重采");
-        btnReset.setOnClickListener(v -> { sp.edit().clear().apply(); cur = 0; refresh(); });
+        btnReset.setOnClickListener(v -> { sp.edit().clear().putInt("fmt", 2).apply(); cur = 0; refresh(); });
         rowsBox.addView(btnReset);
         sv = new ScrollView(this); sv.addView(rowsBox);
         FrameLayout frame = new FrameLayout(this);
@@ -324,12 +395,16 @@ public class CalibActivity extends BaseActivity {
         // 表头随页面滚动, 滚到顶部后吸顶固定; 滚回去恢复
         sv.setOnScrollChangeListener((v, x, y, ox, oy) ->
             stickyHeader.setVisibility(y >= headerInScroll.getTop() ? View.VISIBLE : View.GONE));
-        root.addView(frame); setContentView(root);
+        root.addView(frame);
+        btnRestore = new Button(this); btnRestore.setTextSize(20);
+        btnRestore.setOnClickListener(v -> restoreLast());
+        root.addView(btnRestore);
+        setContentView(root);
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
             tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa\n实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
-            if (cur < ROWS.length) {
+            if (cur < ROWS.length && !isDeleted(cur)) {
                 rowCells[cur][5].setText(liveLen); rowCells[cur][6].setText(liveAng);
                 rowCells[cur][7].setText(liveP1); rowCells[cur][8].setText(liveP2);
                 rowCells[cur][9].setText(liveAw); rowCells[cur][10].setText(AppData.amplitudeValue + "");
@@ -347,6 +422,7 @@ public class CalibActivity extends BaseActivity {
               .append((int)ROWS[i][2]).append(",").append(ROWS[i][3]).append(",\"")
               .append(sp.getString("row_"+i,"")).append("\",").append(sp.getString("meas_"+i,"")).append("\n");
         }
+        for (int d : delStack()) sb.append("DELETED,").append(d).append("\n");
         for (String k : sp.getAll().keySet()) if (k.startsWith("struct_"))
             sb.append("STRUCT,").append(k).append(",").append(sp.getString(k,"")).append("\n");
         return sb.toString();
@@ -394,9 +470,12 @@ public class CalibActivity extends BaseActivity {
             try {
                 java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(
                     getContentResolver().openInputStream(data.getData()), "UTF-8"));
-                String line; int n = 0;
+                String line; int n = 0; java.util.ArrayList<Integer> impDel = new java.util.ArrayList<>();
                 while ((line = br.readLine()) != null) {
-                    if (line.startsWith("STRUCT,")) {
+                    if (line.startsWith("DELETED,")) {
+                        try { int di = Integer.parseInt(line.split(",", 2)[1].trim());
+                            if (di >= 0 && di < ROWS.length && !impDel.contains(di)) impDel.add(di); } catch (Exception ignored) {}
+                    } else if (line.startsWith("STRUCT,")) {
                         String[] f = line.split(",", 3);
                         if (f.length == 3) sp.edit().putString(f[1], f[2]).apply();
                     } else {
@@ -407,6 +486,7 @@ public class CalibActivity extends BaseActivity {
                             } } catch (Exception ignored) {}
                     }
                 }
+                saveDelStack(impDel);
                 final int cnt = n;
                 runOnUiThread(() -> { refresh(); tvCount.setText("导入完成 " + cnt + " 行, 重进本页刷新结构参数"); });
             } catch (Exception e) { runOnUiThread(() -> tvCount.setText("导入失败: " + e.getMessage())); }
@@ -414,23 +494,26 @@ public class CalibActivity extends BaseActivity {
     }
     private void saveRow(int idx) {
         String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+rowMeas[idx].getText().toString()+"m 高度"+AppData.heightValue+"m";
-        sp.edit().putString("meas_" + idx, rowMeas[idx].getText().toString()).putString("row_" + idx, val).putInt("cur_row", idx + 1).apply();
+        cur = nextAlive(idx + 1);
+        sp.edit().putString("meas_" + idx, rowMeas[idx].getText().toString()).putString("row_" + idx, val).putInt("cur_row", cur).apply();
         int ampCm = (int)(AppData.amplitudeValue * 100);
         int hCm = (int)(AppData.heightValue * 100);
         byte[] data = new byte[]{(byte)0x23, 0x30, 0x20, (byte)(idx + 1),
             (byte)ampCm, (byte)(ampCm >> 8), (byte)hCm, (byte)(hCm >> 8)};
         AppData.canSerialManager.sendBytes(constructSerialData((byte)0x35, 0x600 + AppData.nodeID, data));
-        cur = idx + 1;
         refresh(); scrollToCur();
     }
     private void scrollToCur() {
-        if (cur < ROWS.length) sv.smoothScrollTo(0, rowLayout[cur].getTop() - 200);
+        if (cur < ROWS.length && !isDeleted(cur)) sv.smoothScrollTo(0, Math.max(rowLayout[cur].getTop() - 200, 0));
     }
     private void refresh() {
-        int done = 0;
+        int done = 0; java.util.ArrayList<Integer> st = delStack();
         for (int i = 0; i < ROWS.length; i++) {
+            boolean del = st.contains(i);
+            rowLayout[i].setVisibility(del ? View.GONE : View.VISIBLE);
             String saved = sp.getString("row_" + i, null);
-            if (saved != null) done++;
+            if (saved != null && !del) done++;
+            if (!rowMeas[i].hasFocus()) rowMeas[i].setText(sp.getString("meas_" + i, ""));
             float[] r = ROWS[i];
             rowCells[i][0].setText((i + 1) + "");
             rowCells[i][1].setText((int)r[0] + "");
@@ -449,8 +532,15 @@ public class CalibActivity extends BaseActivity {
             rowLayout[i].setBackground(card);
             rowBtn[i].setText(saved == null ? "保存" : "修改");
         }
-        tvCount.setText("自标定采集表  已存 " + done + "/" + ROWS.length
+        int alive = ROWS.length - st.size();
+        tvCount.setText("自标定采集表  已存 " + done + "/" + alive
+            + (st.isEmpty() ? "" : "  已删" + st.size() + "行")
             + (cur < ROWS.length ? "  当前第" + (cur + 1) + "行" : "  全部录完"));
+        if (btnRestore != null) {
+            btnRestore.setText(st.isEmpty() ? "恢复上一行(无)" : "恢复上一行(第" + (st.get(st.size() - 1) + 1) + "行, 共" + st.size() + "行可恢复)");
+            btnRestore.setEnabled(!st.isEmpty());
+            btnRestore.setAlpha(st.isEmpty() ? 0.45f : 1f);
+        }
     }
 
     static class StructDiagramView extends View {
