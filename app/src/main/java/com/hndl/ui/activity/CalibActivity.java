@@ -208,8 +208,10 @@ public class CalibActivity extends Activity {
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
-            tvHead.setText("实时 臂长" + PersistentData.l1 + " 角度" + PersistentData.a
-                + " 实重" + PersistentData.actual_weight + "t 幅度" + AppData.amplitudeValue
+            tvHead.setText("实时 臂长" + PersistentData.l1 + "m 角度" + PersistentData.a + "°"
+                + " P1大腔" + PersistentData.p1 + " P2小腔" + PersistentData.p2
+                + "\n实重" + PersistentData.actual_weight + "t 额定" + PersistentData.frontal_weight
+                + "t 力矩" + PersistentData.moment_percentage + "% 幅度" + AppData.amplitudeValue
                 + "m 高度" + AppData.heightValue + "m 臂节" + AppData.sectionArm);
             live.postDelayed(this, 500);
         }});
@@ -217,6 +219,7 @@ public class CalibActivity extends Activity {
     }
     private void saveRow(int idx) {
         String val = "len=" + PersistentData.l1 + ",ang=" + PersistentData.a
+            + ",p1=" + PersistentData.p1 + ",p2=" + PersistentData.p2
             + ",amp=" + AppData.amplitudeValue + ",h=" + AppData.heightValue
             + ",aw=" + PersistentData.actual_weight + ",mw=" + PersistentData.frontal_weight
             + ",pct=" + PersistentData.moment_percentage
