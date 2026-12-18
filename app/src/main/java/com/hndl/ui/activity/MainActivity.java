@@ -219,6 +219,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         llQuickView.setOnClickListener(this);
         llVoice.setOnClickListener(this);
         llSetUp.setOnClickListener(this);
+        llSetUp.setOnLongClickListener(v -> { ActivityUtils.startActivity(CalibActivity.class); return true; }); // 长按设置进自标定页
         llState.setOnClickListener(this);
         llMagnification.setOnClickListener(this);
         llLegState.setOnClickListener(this);

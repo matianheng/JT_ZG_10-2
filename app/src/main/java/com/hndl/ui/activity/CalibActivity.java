@@ -10,6 +10,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.hndl.ui.AppData;
+import com.hndl.ui.data.PersistentData;
 
 /**
  * 每车自标定页 (muse_calib-page-20261218)
@@ -99,7 +100,10 @@ public class CalibActivity extends Activity {
     private void collectPoint() {
         // 当前姿态取自实时报文解析结果(AppData), 幅度/高度为屏上真值
         String key = "s" + stage + "_" + System.currentTimeMillis();
-        String val = "amp=" + AppData.amplitudeValue + ",h=" + AppData.heightValue
+        String val = "len=" + PersistentData.l1 + ",ang=" + PersistentData.a
+                + ",amp=" + AppData.amplitudeValue + ",h=" + AppData.heightValue
+                + ",aw=" + PersistentData.actual_weight + ",mw=" + PersistentData.frontal_weight
+                + ",pct=" + PersistentData.moment_percentage
                 + ",sec=" + AppData.sectionArm + ",model=" + AppData.modelType;
         sp.edit().putString(key, val).apply(); // 即时保存, 断电不丢
         refresh();
