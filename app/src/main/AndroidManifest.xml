@@ -33,6 +33,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity android:name=".activity.CalibActivity" android:screenOrientation="landscape" />
         <activity android:name=".activity.MainActivity"
             android:exported="false"
             android:launchMode="singleTop"
