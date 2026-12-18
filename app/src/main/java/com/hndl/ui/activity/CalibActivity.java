@@ -4,9 +4,6 @@ import com.hndl.ui.utils.MyUtils;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
@@ -327,10 +324,7 @@ public class CalibActivity extends BaseActivity {
             it.setType("*/*"); startActivityForResult(it, 77);
         });
         ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
-        // 结构示意图在表头上面, 随页面滚走不固定; 表头滚到顶部吸顶
-        StructDiagramView diagram = new StructDiagramView(this);
-        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 240));
-        rowsBox.addView(diagram);
+        // 表头滚到顶部吸顶
         headerInScroll = makeHeader();
         rowsBox.addView(headerInScroll);
         for (int i = 0; i < ROWS.length; i++) {
@@ -543,35 +537,4 @@ public class CalibActivity extends BaseActivity {
         }
     }
 
-    static class StructDiagramView extends View {
-        StructDiagramView(Context c) { super(c); }
-        @Override protected void onDraw(Canvas cv) {
-            super.onDraw(cv);
-            Paint p = new Paint(); p.setAntiAlias(true); p.setStrokeWidth(5);
-            float w = getWidth(), h = getHeight();
-            float ox = w*0.30f, oy = h*0.82f;           // 回转中心/地面
-            float bx = ox+70, by = oy-120;              // 下铰点
-            float tx = w*0.88f, ty = h*0.12f;           // 臂端滑轮
-            p.setColor(Color.rgb(148,163,184));
-            cv.drawLine(30, oy, w-30, oy, p);           // 地面
-            cv.drawLine(ox, oy, ox, oy-70, p);          // 回转台
-            p.setColor(Color.rgb(255,196,0));
-            cv.drawLine(bx, by, tx, ty, p);             // 主臂
-            cv.drawLine(bx, by-18, tx, ty+14, p);
-            p.setColor(Color.WHITE);
-            cv.drawLine(bx+210, by+70, bx+330, by-150, p); // 变幅油缸
-            cv.drawLine(tx, ty, tx, ty+150, p);         // 吊绳
-            cv.drawCircle(tx, ty, 16, p);               // 臂端滑轮
-            cv.drawCircle(bx, by, 10, p);
-            p.setTextSize(30); p.setColor(Color.rgb(255,196,0));
-            cv.drawText("P", bx-45, (by+oy)/2, p);
-            cv.drawText("F", (ox+bx)/2-10, oy-85, p);
-            cv.drawText("B/C/D/E 铰点区", bx+20, by+45, p);
-            cv.drawText("变幅油缸", bx+250, by-60, p);
-            cv.drawText("A 基本臂", (bx+tx)/2, (by+ty)/2-25, p);
-            cv.drawText("G/I/K 臂端滑轮", tx-230, ty-25, p);
-            cv.drawText("钩", tx+18, ty+150, p);
-            cv.drawText("回转中心", ox-55, oy+38, p);
-        }
-    }
 }
