@@ -206,34 +206,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         canSerialManager.sendBytes(MyUtils.constructSerialFilter((byte) 0x34, dataFilter));
     }
 
-//    private byte[] canData_584;
-//    @Override
-//    public void getCanData_584(byte[] canData) {
-//        super.getCanData_584(canData);
-//        if (!Arrays.equals(canData, canData_584)) {
-//            ThreadUtils.runOnUiThread(() -> {
-//                canData_584 = canData;
-//                if (canData[0] == 0x60 && canData[1] == 0x22 && canData[2] == 0x20 && canData[3] == 0x01) {
-//                    AppData.modelType=getInteger(canData[4]);
-//                    MMKVUtils.getInstance().encode("modelType", AppData.modelType);
-//                }
-//            });
-//        }
-//    }
-
     @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // 是否触发按键为back键
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            //onBackPressed();
-            return true;
-        } else {// 如果不是back键正常响应
-            return super.onKeyDown(keyCode, event);
-        }
-    }
-}
-    }
-
     public void initView() {
 
         clTop = findViewById(R.id.cl_top);
