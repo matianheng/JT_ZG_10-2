@@ -4,6 +4,9 @@ import com.hndl.ui.utils.MyUtils;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
@@ -200,11 +203,18 @@ public class CalibActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
+        StructDiagramView diagram = new StructDiagramView(this);
+        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 420));
+        root.addView(diagram);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
         tvStruct.setText("结构参数(可手填, 自动保存):");
         root.addView(tvStruct);
-        String[][] structDefs = {{"基本臂重t","4.809"},{"钩重t","0.2"},{"油缸大腔cm²","346.36"},{"油缸小腔cm²","145.30"},
-            {"铰点B","4.9"},{"铰点C","1.8"},{"铰点D","0.385"},{"铰点E","0.8"},{"铰点F","1.5"},{"铰点P","2.73"}};
+        String[][] structDefs = {{"基本臂重t","4.809"},{"钩重t","0.2"},{"油缸活塞径cm","21"},{"油缸轴径cm","16"},
+            {"油缸大腔cm²","346.36"},{"油缸小腔cm²","145.30"},{"油缸重t","0.381"},{"最大压力bar","270"},
+            {"A基本臂长m","8.8"},{"B上-下铰X","4.9"},{"C下铰-油缸下铰X","1.8"},{"D上-下铰Y","0.385"},
+            {"E下铰-油缸下铰Y","0.8"},{"F回转-下铰X","1.5"},{"G前滑轮Y","0.338"},{"H后滑轮X","0.012"},
+            {"I臂端滑轮Y","0.194"},{"K臂端滑轮X","0.427"},{"L前后滑轮Y距","0.812"},{"M前滑轮径","0.29"},
+            {"P下铰到地Y","2.73"},{"钢绳kg/m","0.6932"},{"主倍率","6"},{"副倍率","1"}};
         LinearLayout structRow = null;
         for (int si = 0; si < structDefs.length; si++) {
             if (si % 5 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); root.addView(structRow); }
@@ -293,5 +303,37 @@ public class CalibActivity extends BaseActivity {
         }
         tvCount.setText("自标定采集表  已存 " + done + "/" + ROWS.length
             + (cur < ROWS.length ? "  当前第" + (cur + 1) + "行" : "  全部录完"));
+    }
+
+    static class StructDiagramView extends View {
+        StructDiagramView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas cv) {
+            super.onDraw(cv);
+            Paint p = new Paint(); p.setAntiAlias(true); p.setStrokeWidth(5);
+            float w = getWidth(), h = getHeight();
+            float ox = w*0.30f, oy = h*0.82f;           // 回转中心/地面
+            float bx = ox+70, by = oy-120;              // 下铰点
+            float tx = w*0.88f, ty = h*0.12f;           // 臂端滑轮
+            p.setColor(Color.rgb(148,163,184));
+            cv.drawLine(30, oy, w-30, oy, p);           // 地面
+            cv.drawLine(ox, oy, ox, oy-70, p);          // 回转台
+            p.setColor(Color.rgb(255,196,0));
+            cv.drawLine(bx, by, tx, ty, p);             // 主臂
+            cv.drawLine(bx, by-18, tx, ty+14, p);
+            p.setColor(Color.WHITE);
+            cv.drawLine(bx+210, by+70, bx+330, by-150, p); // 变幅油缸
+            cv.drawLine(tx, ty, tx, ty+150, p);         // 吊绳
+            cv.drawCircle(tx, ty, 16, p);               // 臂端滑轮
+            cv.drawCircle(bx, by, 10, p);
+            p.setTextSize(30); p.setColor(Color.rgb(255,196,0));
+            cv.drawText("P", bx-45, (by+oy)/2, p);
+            cv.drawText("F", (ox+bx)/2-10, oy-85, p);
+            cv.drawText("B/C/D/E 铰点区", bx+20, by+45, p);
+            cv.drawText("变幅油缸", bx+250, by-60, p);
+            cv.drawText("A 基本臂", (bx+tx)/2, (by+ty)/2-25, p);
+            cv.drawText("G/I/K 臂端滑轮", tx-230, ty-25, p);
+            cv.drawText("钩", tx+18, ty+150, p);
+            cv.drawText("回转中心", ox-55, oy+38, p);
+        }
     }
 }
