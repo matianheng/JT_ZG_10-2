@@ -208,6 +208,7 @@ public class CalibActivity extends BaseActivity {
             Button btn = new Button(this); btn.setText("保存");
             btn.setOnClickListener(v -> saveRow(idx));
             row.addView(tv); row.addView(btn);
+            row.setOnClickListener(v -> { cur = idx; sp.edit().putInt("cur_row", cur).apply(); refresh(); });
             rowTv[i] = tv; rowBtn[i] = btn; rowLayout[i] = row;
             root.addView(row);
         }
@@ -219,6 +220,7 @@ public class CalibActivity extends BaseActivity {
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
             tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa\n实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
+            if (cur < ROWS.length) rowTv[cur].setText((cur+1)+"   "+(int)ROWS[cur][0]+"节  "+ROWS[cur][1]+"m  "+(int)ROWS[cur][2]+"°  "+ROWS[cur][3]+"t   实时 臂长"+liveLen+" 角度"+liveAng+" P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 幅度"+AppData.amplitudeValue+"m");
             live.postDelayed(this, 500);
         }});
         sv.post(() -> scrollToCur());
