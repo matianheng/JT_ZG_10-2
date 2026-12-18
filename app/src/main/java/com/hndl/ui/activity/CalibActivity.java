@@ -193,6 +193,7 @@ public class CalibActivity extends BaseActivity {
     private final TextView[] rowTv = new TextView[ROWS.length];
     private final Button[] rowBtn = new Button[ROWS.length];
     private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
+    private final EditText[] rowMeas = new EditText[ROWS.length];
     private int cur = 0;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -241,8 +242,9 @@ public class CalibActivity extends BaseActivity {
         etMeasAmp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         measRow.addView(measLab); measRow.addView(etMeasAmp); root.addView(measRow);
         TextView cols = new TextView(this); cols.setTextSize(17); cols.setTextColor(Color.rgb(148,163,184)); cols.setPadding(12,8,12,8);
-        cols.setText("序号  臂节  臂长  角度  砝码   实测(臂长/角度/实重/幅度)        操作");
+        cols.setText("序号 臂节 臂长 角度 砝码 | 实时: 臂长 角度 P1 P2 实重 计算幅度 | 测量幅度手填 | 操作");
         root.addView(cols);
+        LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < ROWS.length; i++) {
             final int idx = i;
             LinearLayout row = new LinearLayout(this);
@@ -255,15 +257,23 @@ public class CalibActivity extends BaseActivity {
             btn.setTextColor(Color.rgb(16,24,40)); btn.setTextSize(18);
             GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.rgb(255,196,0)); bg.setCornerRadius(12); btn.setBackground(bg);
             btn.setOnClickListener(v -> saveRow(idx));
-            row.addView(tv); row.addView(btn);
+            EditText meas = new EditText(this); meas.setTextSize(19); meas.setTextColor(Color.WHITE);
+            meas.setHint("测量幅度"); meas.setHintTextColor(Color.rgb(148,163,184));
+            meas.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            meas.setLayoutParams(new LinearLayout.LayoutParams(190, LinearLayout.LayoutParams.WRAP_CONTENT));
+            meas.setText(sp.getString("meas_" + idx, ""));
+            rowMeas[i] = meas;
+            row.addView(tv); row.addView(meas); row.addView(btn);
             row.setOnClickListener(v -> { cur = idx; sp.edit().putInt("cur_row", cur).apply(); refresh(); });
             rowTv[i] = tv; rowBtn[i] = btn; rowLayout[i] = row;
-            root.addView(row);
+            rowsBox.addView(row);
         }
         Button btnReset = new Button(this); btnReset.setText("清空重采");
         btnReset.setOnClickListener(v -> { sp.edit().clear().apply(); cur = 0; refresh(); });
-        root.addView(btnReset);
-        sv = new ScrollView(this); sv.addView(root); setContentView(sv);
+        rowsBox.addView(btnReset);
+        sv = new ScrollView(this); sv.addView(rowsBox);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(sv); setContentView(root);
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
@@ -274,8 +284,8 @@ public class CalibActivity extends BaseActivity {
         sv.post(() -> scrollToCur());
     }
     private void saveRow(int idx) {
-        String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+etMeasAmp.getText().toString()+"m 高度"+AppData.heightValue+"m";
-        sp.edit().putString("row_" + idx, val).putInt("cur_row", idx + 1).apply();
+        String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+rowMeas[idx].getText().toString()+"m 高度"+AppData.heightValue+"m";
+        sp.edit().putString("meas_" + idx, rowMeas[idx].getText().toString()).putString("row_" + idx, val).putInt("cur_row", idx + 1).apply();
         int ampCm = (int)(AppData.amplitudeValue * 100);
         int hCm = (int)(AppData.heightValue * 100);
         byte[] data = new byte[]{(byte)0x23, 0x30, 0x20, (byte)(idx + 1),
@@ -289,6 +299,7 @@ public class CalibActivity extends BaseActivity {
     }
     private void refresh() {
         int done = 0;
+        LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < ROWS.length; i++) {
             String saved = sp.getString("row_" + i, null);
             if (saved != null) done++;
@@ -299,7 +310,7 @@ public class CalibActivity extends BaseActivity {
             card.setColor(i == cur ? Color.rgb(51,65,85) : Color.rgb(30,41,59));
             if (i == cur) card.setStroke(3, Color.rgb(255,196,0));
             rowLayout[i].setBackground(card);
-            rowBtn[i].setText(saved == null ? "保存" : "重存");
+            rowBtn[i].setText(saved == null ? "保存" : "修改");
         }
         tvCount.setText("自标定采集表  已存 " + done + "/" + ROWS.length
             + (cur < ROWS.length ? "  当前第" + (cur + 1) + "行" : "  全部录完"));
