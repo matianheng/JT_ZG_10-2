@@ -155,7 +155,17 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         initCanFilter();
         initView();
         homeExactView = HomeExactView.init(this);
-        if (homeExactView != null) homeExactView.setOnLongClickListener(v -> { ActivityUtils.startActivity(CalibActivity.class); return true; });
+        if (homeExactView != null) {
+            final float[] downXY = new float[2];
+            homeExactView.setOnTouchListener((v, e) -> {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { downXY[0] = e.getX(); downXY[1] = e.getY(); }
+                return false;
+            });
+            homeExactView.setOnLongClickListener(v -> {
+                if (downXY[0] < 350 && downXY[1] < 180) { ActivityUtils.startActivity(CalibActivity.class); return true; }
+                return false;
+            });
+        }
         initData();
         runCan("224");
         runCan("WorkHours");
