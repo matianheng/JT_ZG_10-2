@@ -201,8 +201,28 @@ public class CalibActivity extends BaseActivity {
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
-        tvStruct.setText("结构参数(写死 JTC12): 基本臂4.809t 钩0.2t 油缸大腔346.36cm² 小腔145.30cm² 铰点B4.9 C1.8 D0.385 E0.8 F1.5 P2.73m\n五节臂长8.8/13.79/18.78/23.78/28.77/33.76m 六节8.8/15.04/21.28/27.52/33.76/40m 性能表在控制器");
+        tvStruct.setText("结构参数(可手填, 自动保存):");
         root.addView(tvStruct);
+        String[][] structDefs = {{"基本臂重t","4.809"},{"钩重t","0.2"},{"油缸大腔cm²","346.36"},{"油缸小腔cm²","145.30"},
+            {"铰点B","4.9"},{"铰点C","1.8"},{"铰点D","0.385"},{"铰点E","0.8"},{"铰点F","1.5"},{"铰点P","2.73"}};
+        LinearLayout structRow = null;
+        for (int si = 0; si < structDefs.length; si++) {
+            if (si % 5 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); root.addView(structRow); }
+            final String key = "struct_" + structDefs[si][0];
+            TextView lab = new TextView(this); lab.setText(structDefs[si][0]); lab.setTextSize(16); lab.setTextColor(Color.rgb(148,163,184));
+            EditText et = new EditText(this); et.setTextSize(18); et.setTextColor(Color.WHITE);
+            et.setText(sp.getString(key, structDefs[si][1]));
+            et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+            et.addTextChangedListener(new android.text.TextWatcher() {
+                public void afterTextChanged(android.text.Editable e) { sp.edit().putString(key, e.toString()).apply(); }
+                public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+                public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            });
+            LinearLayout cell = new LinearLayout(this); cell.setOrientation(LinearLayout.VERTICAL);
+            cell.addView(lab); cell.addView(et);
+            cell.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            structRow.addView(cell);
+        }
         tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); root.addView(tvHead);
         LinearLayout measRow = new LinearLayout(this); measRow.setOrientation(LinearLayout.HORIZONTAL);
         TextView measLab = new TextView(this); measLab.setText("测量幅度(m)手填: "); measLab.setTextSize(20); measLab.setTextColor(Color.WHITE);
