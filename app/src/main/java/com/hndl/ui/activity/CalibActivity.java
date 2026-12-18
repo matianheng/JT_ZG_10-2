@@ -322,7 +322,7 @@ public class CalibActivity extends BaseActivity {
         etMeasAmp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         measRow.addView(measLab); measRow.addView(etMeasAmp); rowsBox.addView(measRow);
         LinearLayout ioRow = new LinearLayout(this); ioRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button btnExport = new Button(this); btnExport.setText("导出(二维码下载Excel)");
+        Button btnExport = new Button(this); btnExport.setText("开热点导入/导出");
         btnExport.setOnClickListener(v -> exportData());
         Button btnImport = new Button(this); btnImport.setText("导入(选手机上的文件)");
         btnImport.setOnClickListener(v -> {
@@ -428,28 +428,68 @@ public class CalibActivity extends BaseActivity {
         return sb.toString();
     }
     private void exportData() {
+        // 开屏热点, 手机连上后扫码: 下载Excel / 上传导入文件
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            android.net.wifi.WifiConfiguration cfg = new android.net.wifi.WifiConfiguration();
+            cfg.SSID = "JUNTON-CALIB"; cfg.preSharedKey = "12345678";
+            cfg.allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.WPA_PSK);
+            java.lang.reflect.Method m = wm.getClass().getMethod("setWifiApEnabled", android.net.wifi.WifiConfiguration.class, boolean.class);
+            m.invoke(wm, cfg, true);
+        } catch (Exception e) { tvCount.setText("热点开启失败, 手动开热点后重试: " + e.getMessage()); }
         final String csv = buildCsv();
         new Thread(() -> {
             try {
                 java.net.ServerSocket ss = new java.net.ServerSocket(18080);
-                String ip = "127.0.0.1";
-                java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();
-                while (en.hasMoreElements()) {
-                    java.util.Enumeration<java.net.InetAddress> addrs = en.nextElement().getInetAddresses();
-                    while (addrs.hasMoreElements()) { java.net.InetAddress a = addrs.nextElement();
-                        if (!a.isLoopbackAddress() && a instanceof java.net.Inet4Address) ip = a.getHostAddress(); }
-                }
-                final String url = "http://" + ip + ":18080/calib.csv";
-                runOnUiThread(() -> showQr(url));
+                runOnUiThread(() -> showQr("http://192.168.43.1:18080/"));
                 while (true) {
                     java.net.Socket sock = ss.accept();
-                    byte[] body = csv.getBytes("UTF-8");
+                    java.io.InputStream in = sock.getInputStream();
+                    byte[] buf = new byte[65536]; int n = in.read(buf);
+                    String req = new String(buf, 0, Math.max(n, 0), "UTF-8");
                     java.io.OutputStream out = sock.getOutputStream();
-                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
-                    out.write(body); out.flush(); sock.close();
+                    if (req.startsWith("POST")) {
+                        int pos = req.indexOf("\r\n\r\n");
+                        String bodyText = pos >= 0 ? req.substring(pos + 4) : "";
+                        importCsvText(bodyText);
+                        byte[] body = "导入完成".getBytes("UTF-8");
+                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                        out.write(body);
+                    } else if (req.contains("/calib.csv")) {
+                        byte[] body = csv.getBytes("UTF-8");
+                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                        out.write(body);
+                    } else {
+                        String html = "<html><meta charset=utf-8><body><h2>骏通标定数据</h2>"
+                            + "<p><a href=/calib.csv>下载Excel(csv)</a></p>"
+                            + "<form method=POST enctype=text/plain><textarea name=d rows=12 cols=60 placeholder=粘贴csv内容></textarea><br><input type=submit value=导入></form></body></html>";
+                        byte[] body = html.getBytes("UTF-8");
+                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                        out.write(body);
+                    }
+                    out.flush(); sock.close();
                 }
-            } catch (Exception e) { runOnUiThread(() -> tvCount.setText("导出失败: " + e.getMessage())); }
+            } catch (Exception e) { runOnUiThread(() -> tvCount.setText("服务启动失败: " + e.getMessage())); }
         }).start();
+    }
+    private void importCsvText(String text) {
+        int cnt = 0;
+        for (String line : text.split("\n")) {
+            line = line.trim();
+            if (line.startsWith("d=")) line = line.substring(2);
+            if (line.startsWith("STRUCT,")) {
+                String[] f = line.split(",", 3);
+                if (f.length == 3) sp.edit().putString(f[1], f[2]).apply();
+            } else {
+                String[] f = line.split(",", 7);
+                try { int idx = Integer.parseInt(f[0].trim()) - 1;
+                    if (idx >= 0 && idx < ROWS.length && f.length >= 7) {
+                        sp.edit().putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); cnt++;
+                    } } catch (Exception ignored) {}
+            }
+        }
+        final int c = cnt;
+        runOnUiThread(() -> { refresh(); tvCount.setText("热点导入完成 " + c + " 行"); });
     }
     private void showQr(String url) {
         try {
