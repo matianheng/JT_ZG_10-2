@@ -11,6 +11,7 @@ import android.widget.TextView;
 
 import com.hndl.ui.AppData;
 import com.hndl.ui.data.PersistentData;
+import static com.hndl.ui.utils.MyUtils.constructSerialData;
 
 /**
  * 每车自标定页 (muse_calib-page-20261218)
@@ -106,6 +107,12 @@ public class CalibActivity extends Activity {
                 + ",pct=" + PersistentData.moment_percentage
                 + ",sec=" + AppData.sectionArm + ",model=" + AppData.modelType;
         sp.edit().putString(key, val).apply(); // 即时保存, 断电不丢
+        // 下发控制器: SDO写0x2030, 子索引=阶段, 数据=幅度cm/高度cm
+        int ampCm = (int) (AppData.amplitudeValue * 100);
+        int hCm = (int) (AppData.heightValue * 100);
+        byte[] data = new byte[]{(byte) 0x23, 0x30, 0x20, (byte) stage,
+                (byte) ampCm, (byte) (ampCm >> 8), (byte) hCm, (byte) (hCm >> 8)};
+        AppData.canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, data));
         refresh();
     }
 
