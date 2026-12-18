@@ -3,6 +3,9 @@ import com.hndl.ui.base.BaseActivity;
 import com.hndl.ui.utils.MyUtils;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -277,6 +280,9 @@ public class CalibActivity extends BaseActivity {
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
         LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
+        StructDiagramView diagram = new StructDiagramView(this);
+        diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 560));
+        rowsBox.addView(diagram);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
         tvStruct.setText("结构参数(可手填, 自动保存):");
         rowsBox.addView(tvStruct);
@@ -537,4 +543,47 @@ public class CalibActivity extends BaseActivity {
         }
     }
 
+
+    static class StructDiagramView extends View {
+        private android.graphics.Bitmap photo;
+        StructDiagramView(Context c) { super(c);
+            try { byte[] raw = android.util.Base64.decode(com.hndl.ui.widget.HomeExactAssets.CRANE_PHOTO, android.util.Base64.DEFAULT);
+                photo = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length); } catch (Exception e) { photo = null; }
+        }
+        @Override protected void onDraw(Canvas cv) {
+            super.onDraw(cv);
+            Paint p = new Paint(); p.setAntiAlias(true);
+            float w = getWidth(), h = getHeight();
+            if (photo == null) { p.setColor(Color.WHITE); p.setTextSize(30); cv.drawText("车图加载失败", 40, 60, p); return; }
+            float scale = h / 917f, iw = 1000f * scale, ox = (w - iw) / 2f;
+            cv.drawBitmap(photo, null, new android.graphics.RectF(ox, 0, ox + iw, h), p);
+            // 标注点: 原图坐标 -> 画布
+            float[][] pts = {{200,660},{345,690},{365,620},{928,62},{932,385},{185,760}};
+            String[] labs = {"B/C/D/E 铰点区","油缸下铰","变幅油缸 大/小腔","G/I/K 臂端滑轮","钩重","回转中心 F"};
+            float[][] labPos = {{0.06f,0.62f},{0.30f,0.88f},{0.34f,0.52f},{0.72f,0.08f},{0.86f,0.42f},{0.05f,0.92f}};
+            p.setTextSize(28);
+            for (int i = 0; i < pts.length; i++) {
+                float x = ox + pts[i][0] * scale, y = pts[i][1] * scale;
+                float lx = w * labPos[i][0], ly = h * labPos[i][1];
+                p.setColor(Color.rgb(255,196,0)); p.setStrokeWidth(3);
+                cv.drawLine(x, y, lx, ly - 8, p);
+                cv.drawCircle(x, y, 9, p);
+                p.setColor(Color.WHITE); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2);
+                cv.drawCircle(x, y, 9, p); p.setStyle(Paint.Style.FILL);
+                cv.drawText(labs[i], lx, ly, p);
+            }
+            // A 基本臂
+            float ax = ox + 430 * scale, ay = 500 * scale;
+            p.setColor(Color.rgb(255,196,0)); p.setStrokeWidth(3);
+            cv.drawLine(ax, ay, w * 0.52f, h * 0.30f, p); cv.drawCircle(ax, ay, 9, p);
+            p.setColor(Color.WHITE); cv.drawText("A 基本臂", w * 0.52f, h * 0.30f, p);
+            // P 尺寸线
+            float px = ox + 158 * scale, py1 = 660 * scale, py2 = 895 * scale;
+            p.setColor(Color.rgb(148,163,184)); p.setStrokeWidth(3);
+            cv.drawLine(px, py1, px, py2, p);
+            cv.drawLine(px - 12, py1, px + 12, py1, p);
+            cv.drawLine(px - 12, py2, px + 12, py2, p);
+            p.setColor(Color.WHITE); cv.drawText("P", px - 38, (py1 + py2) / 2, p);
+        }
+    }
 }
