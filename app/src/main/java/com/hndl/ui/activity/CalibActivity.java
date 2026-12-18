@@ -200,6 +200,9 @@ public class CalibActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
+        TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
+        tvStruct.setText("结构参数(写死 JTC12): 基本臂4.809t 钩0.2t 油缸大腔346.36cm² 小腔145.30cm² 铰点B4.9 C1.8 D0.385 E0.8 F1.5 P2.73m\n五节臂长8.8/13.79/18.78/23.78/28.77/33.76m 六节8.8/15.04/21.28/27.52/33.76/40m 性能表在控制器");
+        root.addView(tvStruct);
         tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); root.addView(tvHead);
         LinearLayout measRow = new LinearLayout(this); measRow.setOrientation(LinearLayout.HORIZONTAL);
         TextView measLab = new TextView(this); measLab.setText("测量幅度(m)手填: "); measLab.setTextSize(20); measLab.setTextColor(Color.WHITE);
