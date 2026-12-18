@@ -186,6 +186,7 @@ public class CalibActivity extends BaseActivity {
     private ScrollView sv;
     private TextView tvHead;
     private TextView tvCount;
+    private EditText etMeasAmp;
     private final TextView[] rowTv = new TextView[ROWS.length];
     private final Button[] rowBtn = new Button[ROWS.length];
     private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
@@ -200,6 +201,12 @@ public class CalibActivity extends BaseActivity {
         root.setBackgroundColor(Color.rgb(16,24,40));
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); root.addView(tvCount);
         tvHead = new TextView(this); tvHead.setTextSize(21); tvHead.setTextColor(Color.WHITE); tvHead.setPadding(0,10,0,14); root.addView(tvHead);
+        LinearLayout measRow = new LinearLayout(this); measRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView measLab = new TextView(this); measLab.setText("测量幅度(m)手填: "); measLab.setTextSize(20); measLab.setTextColor(Color.WHITE);
+        etMeasAmp = new EditText(this); etMeasAmp.setTextSize(22); etMeasAmp.setTextColor(Color.WHITE);
+        etMeasAmp.setHint("如 5.5"); etMeasAmp.setHintTextColor(Color.rgb(148,163,184));
+        etMeasAmp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        measRow.addView(measLab); measRow.addView(etMeasAmp); root.addView(measRow);
         TextView cols = new TextView(this); cols.setTextSize(17); cols.setTextColor(Color.rgb(148,163,184)); cols.setPadding(12,8,12,8);
         cols.setText("序号  臂节  臂长  角度  砝码   实测(臂长/角度/实重/幅度)        操作");
         root.addView(cols);
@@ -234,7 +241,7 @@ public class CalibActivity extends BaseActivity {
         sv.post(() -> scrollToCur());
     }
     private void saveRow(int idx) {
-        String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m";
+        String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+etMeasAmp.getText().toString()+"m 高度"+AppData.heightValue+"m";
         sp.edit().putString("row_" + idx, val).putInt("cur_row", idx + 1).apply();
         int ampCm = (int)(AppData.amplitudeValue * 100);
         int hCm = (int)(AppData.heightValue * 100);
