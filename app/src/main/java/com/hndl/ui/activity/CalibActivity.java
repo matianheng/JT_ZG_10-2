@@ -194,7 +194,7 @@ public class CalibActivity extends BaseActivity {
     private LinearLayout stickyHeader;
     // 列宽权重: 表头与每行共用同一套, 保证上下对齐
     private static final float[] COL_W = {0.55f,0.55f,0.75f,0.65f,0.65f,0.85f,0.85f,0.75f,0.75f,0.75f,0.95f,1.15f,1.0f};
-    private static final String[] HEADERS = {"序号","臂节","臂长","角度","实际重量","实时长","实时角","P1","P2","实重","幅度","测量","操作"};
+    private static final String[] HEADERS = {"序号","臂节","臂长","角度","吊重","实时长","实时角","P1","P2","显示重量","幅度","测量","操作"};
     private LinearLayout makeHeader() {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL); h.setPadding(16,8,16,8);
@@ -571,7 +571,7 @@ public class CalibActivity extends BaseActivity {
             rowCells[i][6].setText(pick(saved, "角度"));
             rowCells[i][7].setText(pick(saved, "P1="));
             rowCells[i][8].setText(pick(saved, "P2="));
-            rowCells[i][9].setText(pick(saved, "实重"));
+            rowCells[i][9].setText(pick(saved, "显示重量"));
             rowCells[i][10].setText(pick(saved, "计算幅度"));
             GradientDrawable card = new GradientDrawable(); card.setCornerRadius(16);
             card.setColor(i == cur ? Color.rgb(51,65,85) : Color.rgb(30,41,59));
