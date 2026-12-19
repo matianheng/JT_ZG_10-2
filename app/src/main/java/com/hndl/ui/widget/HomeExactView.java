@@ -1418,32 +1418,19 @@ public class HomeExactView extends View {
     }
 
     private void drawHookKey(Canvas c, float cx, float cy, Data d, int fg) {
-        c.save(); c.translate(cx - 16, cy - 12); c.scale(32f / 48f, 24f / 36f);
-        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg);
-        p.setStrokeCap(Paint.Cap.ROUND);
+        // 大小钩: 大钩粗大带滑轮组, 小钩细小单钩, 一眼分清
         boolean jib = d.workArm.contains("°");
+        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg); p.setStrokeCap(Paint.Cap.ROUND);
         if (jib) {
-            p.setStrokeWidth(2.3f);
-            path.reset();
-            path.moveTo(4, 30); path.lineTo(26, 10);
-            path.moveTo(40, 15); path.lineTo(40, 24);
-            path.moveTo(40, 24); path.cubicTo(40, 29, 34.5f, 29, 34.8f, 25);
-            path.moveTo(2, 32); path.lineTo(20, 32);
-            c.drawPath(path, p);
-            p.setPathEffect(new android.graphics.DashPathEffect(new float[]{3.5f, 2.5f}, 0));
-            c.drawLine(26, 10, 40, 15, p);
-            p.setPathEffect(null);
+            p.setStrokeWidth(2.5f);
+            c.drawLine(cx, cy - 16, cx, cy - 4, p);
+            c.drawArc(new android.graphics.RectF(cx - 6, cy - 4, cx + 6, cy + 10), 0, 270, false, p);
         } else {
-            p.setStrokeWidth(3f);
-            path.reset();
-            path.moveTo(24, 2); path.lineTo(24, 8);
-            path.moveTo(24, 14); path.lineTo(24, 21);
-            path.cubicTo(24, 28, 15, 28, 15.5f, 21.5f);
-            path.cubicTo(15.8f, 18.5f, 19, 18, 20, 20);
-            c.drawPath(path, p);
-            rf.set(19, 8, 29, 14); c.drawRoundRect(rf, 1.5f, 1.5f, p);
+            p.setStrokeWidth(5f);
+            c.drawRect(cx - 9, cy - 16, cx + 9, cy - 6, p);
+            c.drawLine(cx, cy - 6, cx, cy + 2, p);
+            c.drawArc(new android.graphics.RectF(cx - 10, cy + 2, cx + 10, cy + 18), 0, 270, false, p);
         }
-        c.restore();
     }
 
     private void drawSectionKey(Canvas c, float cx, float cy, int fg) {
