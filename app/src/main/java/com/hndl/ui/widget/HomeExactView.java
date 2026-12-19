@@ -192,7 +192,7 @@ public class HomeExactView extends View {
             d.faultVisible = ll != null && ll.getVisibility() == View.VISIBLE && d.faultText.trim().length() > 0;
         }
         try {
-            d.danger = AppData.isOverload || AppData.isFaultAlarm;
+            d.danger = AppData.isOverload || AppData.isFaultAlarm || d.loadPercent >= 100;
             d.busFailure = AppData.isBusFailure;
             d.muted = AppData.getInstance().voiceState != 0;
             d.alarmCount = AppData.mAlarmingList == null ? 0 : AppData.mAlarmingList.size();
