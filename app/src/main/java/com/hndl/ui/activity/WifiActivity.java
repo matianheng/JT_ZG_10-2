@@ -207,9 +207,10 @@ public class WifiActivity extends BaseActivity implements View.OnClickListener, 
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             need.add(Manifest.permission.ACCESS_FINE_LOCATION);
         }
+        // 用字符串字面量: NEARBY_WIFI_DEVICES 常量 API33 才有, 旧 compileSdk 编译不过
         if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
-            need.add(Manifest.permission.NEARBY_WIFI_DEVICES);
+                && checkSelfPermission("android.permission.NEARBY_WIFI_DEVICES") != PackageManager.PERMISSION_GRANTED) {
+            need.add("android.permission.NEARBY_WIFI_DEVICES");
         }
         if (!need.isEmpty()) {
             requestPermissions(need.toArray(new String[0]), 1001);
