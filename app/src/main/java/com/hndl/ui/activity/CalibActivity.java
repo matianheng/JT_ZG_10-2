@@ -447,9 +447,11 @@ public class CalibActivity extends BaseActivity {
     private void sendGainCorr(int gain, int corr) {
         byte[] d1 = new byte[]{0x2B, 0x31, 0x20, 0x00, (byte) gain, (byte) (gain >> 8), 0, 0};
         AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, d1));
-        byte[] d2 = new byte[]{0x2B, 0x32, 0x20, 0x00, (byte) corr, (byte) (corr >> 8), 0, 0};
+        byte[] d2 = new byte[]{0x23, 0x32, 0x20, 0x00, (byte) corr, (byte) (corr >> 8), (byte) (corr >> 16), (byte) (corr >> 24)};
         AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, d2));
-        tvCount.setText("已下发增益 " + gain + " 偏置 " + corr);
+        byte[] ds = new byte[]{0x23, 0x10, 0x10, 0x01, 's', 'a', 'v', 'e'};
+        AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, ds));
+        tvCount.setText("已下发增益 " + gain + " 偏置 " + corr + " 并保存");
     }
     private void fitAndSend() {
         // 用已采集行做线性拟合: 目标(吊重+钩0.2) = a*显示重量 + b, 折算增益/偏置下发
