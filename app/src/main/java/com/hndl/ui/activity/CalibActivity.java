@@ -520,17 +520,30 @@ public class CalibActivity extends BaseActivity {
             wm.startLocalOnlyHotspot(new android.net.wifi.WifiManager.LocalOnlyHotspotCallback() {
                 @Override public void onStarted(android.net.wifi.WifiManager.LocalOnlyHotspotReservation res) {
                     hotspotRes = res;
+                    // 反射取热点名/密码: getSoftApConfiguration 是 API30 才有的方法,
+                    // getWifiSsid 是 API33 才有, 直接引用在旧 compileSdk 下编译不过
                     try {
+                        Object cfg = null;
                         if (android.os.Build.VERSION.SDK_INT >= 30) {
-                            android.net.wifi.SoftApConfiguration c = res.getSoftApConfiguration();
-                            hotspotSsid = c.getSsid(); hotspotPass = c.getPassphrase();
-                            if ((hotspotSsid == null || hotspotSsid.isEmpty()) && android.os.Build.VERSION.SDK_INT >= 33 && c.getWifiSsid() != null)
-                                hotspotSsid = c.getWifiSsid().toString().replace("\"", "");
+                            try { cfg = res.getClass().getMethod("getSoftApConfiguration").invoke(res); }
+                            catch (Exception ignored) { cfg = null; }
+                        }
+                        if (cfg != null) {
+                            Object ssid = cfg.getClass().getMethod("getSsid").invoke(cfg);
+                            Object pass = cfg.getClass().getMethod("getPassphrase").invoke(cfg);
+                            hotspotSsid = ssid == null ? "" : ssid.toString();
+                            hotspotPass = pass == null ? "" : pass.toString();
+                            if (hotspotSsid.isEmpty() && android.os.Build.VERSION.SDK_INT >= 33) {
+                                Object ws = cfg.getClass().getMethod("getWifiSsid").invoke(cfg);
+                                if (ws != null) hotspotSsid = ws.toString().replace("\"", "");
+                            }
                         } else {
-                            android.net.wifi.WifiConfiguration wc = res.getWifiConfiguration();
+                            Object wc = res.getClass().getMethod("getWifiConfiguration").invoke(res);
                             if (wc != null) {
-                                hotspotSsid = wc.SSID == null ? "" : wc.SSID.replace("\"", "");
-                                hotspotPass = wc.preSharedKey == null ? "" : wc.preSharedKey.replace("\"", "");
+                                Object ssid = wc.getClass().getField("SSID").get(wc);
+                                Object pass = wc.getClass().getField("preSharedKey").get(wc);
+                                hotspotSsid = ssid == null ? "" : ssid.toString().replace("\"", "");
+                                hotspotPass = pass == null ? "" : pass.toString().replace("\"", "");
                             }
                         }
                     } catch (Exception e) { hotspotSsid = ""; hotspotPass = ""; }
