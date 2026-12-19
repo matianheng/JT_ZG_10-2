@@ -1508,7 +1508,7 @@ public class HomeExactView extends View {
     // 真实 AHD 画面容器定位到监控卡画面区（标签条下方），其余时间隐藏
     private void updateCamContainer(float sideX, float mainY, float sideW, float topH) {
         if (camContainer == null) return;
-        if (topCard != 1 || camChannel >= 2) {
+        if (camChannel >= 2) {
             if (camContainer.getVisibility() != View.GONE) camContainer.setVisibility(View.GONE);
             return;
         }
