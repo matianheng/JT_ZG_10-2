@@ -12,7 +12,6 @@ import android.os.Handler;
 import android.view.View;
 import android.widget.*;
 import com.hndl.ui.AppData;
-import com.hndl.ui.data.PersistentData;
 import static com.hndl.ui.utils.MyUtils.constructSerialData;
 /** 自标定采集表: 与JTC12吊载实验表同行序, 每行保存按钮, 存完自动下一行, 断电续采 */
 public class CalibActivity extends BaseActivity {
@@ -393,7 +392,7 @@ public class CalibActivity extends BaseActivity {
             rowsBox.addView(row);
         }
         Button btnReset = new Button(this); btnReset.setText("清空重采");
-        btnReset.setOnClickListener(v -> { sp.edit().clear().putInt("fmt", 2).apply(); cur = 0; refresh(); });
+        btnReset.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("清空重采?").setMessage("全部已采数据、删除记录和结构参数都会清掉, 不可恢复").setNegativeButton("取消", null).setPositiveButton("清空", (d, w) -> { sp.edit().clear().putInt("fmt", 2).apply(); cur = 0; refresh(); }).show());
         rowsBox.addView(btnReset);
         sv = new ScrollView(this); sv.addView(rowsBox);
         FrameLayout frame = new FrameLayout(this);
@@ -428,7 +427,7 @@ public class CalibActivity extends BaseActivity {
         sb.append("\uFEFF序号,臂节,臂长,角度,砝码,采集数据,测量幅度\n");
         for (int i = 0; i < ROWS.length; i++) {
             sb.append(i+1).append(",").append((int)ROWS[i][0]).append(",").append(ROWS[i][1]).append(",")
-              .append((int)ROWS[i][2]).append(",").append(ROWS[i][3]).append(",\"")
+              .append((int)ROWS[i][2]).append(",").append(sp.getString("weight_"+i, ROWS[i][3]+"")).append(",\"")
               .append(sp.getString("row_"+i,"")).append("\",").append(sp.getString("meas_"+i,"")).append("\n");
         }
         for (int d : delStack()) sb.append("DELETED,").append(d).append("\n");
@@ -446,7 +445,6 @@ public class CalibActivity extends BaseActivity {
             java.lang.reflect.Method m = wm.getClass().getMethod("setWifiApEnabled", android.net.wifi.WifiConfiguration.class, boolean.class);
             m.invoke(wm, cfg, true);
         } catch (Exception e) { tvCount.setText("热点开启失败, 手动开热点后重试: " + e.getMessage()); }
-        final String csv = buildCsv();
         new Thread(() -> {
             try {
                 java.net.ServerSocket ss = new java.net.ServerSocket(18080);
@@ -465,7 +463,7 @@ public class CalibActivity extends BaseActivity {
                         out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
                         out.write(body);
                     } else if (req.contains("/calib.csv")) {
-                        byte[] body = csv.getBytes("UTF-8");
+                        byte[] body = buildCsv().getBytes("UTF-8");
                         out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
                         out.write(body);
                     } else {
@@ -493,7 +491,7 @@ public class CalibActivity extends BaseActivity {
                 String[] f = line.split(",", 7);
                 try { int idx = Integer.parseInt(f[0].trim()) - 1;
                     if (idx >= 0 && idx < ROWS.length && f.length >= 7) {
-                        sp.edit().putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); cnt++;
+                        sp.edit().putString("weight_"+idx, f[4]).putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); cnt++;
                     } } catch (Exception ignored) {}
             }
         }
@@ -531,7 +529,7 @@ public class CalibActivity extends BaseActivity {
                         String[] f = line.split(",", 7);
                         try { int idx = Integer.parseInt(f[0].trim()) - 1;
                             if (idx >= 0 && idx < ROWS.length && f.length >= 7) {
-                                sp.edit().putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); n++;
+                                sp.edit().putString("weight_"+idx, f[4]).putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); n++;
                             } } catch (Exception ignored) {}
                     }
                 }
