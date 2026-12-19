@@ -238,7 +238,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         slp.topMargin = 64;
         tvCanStatus.setLayoutParams(slp);
         tvCanStatus.setVisibility(View.GONE);
-        ((FrameLayout) findViewById(android.R.id.content).getChildAt(0)).addView(tvCanStatus);
+        FrameLayout contentRoot = findViewById(android.R.id.content);
+        if (contentRoot != null) {
+            contentRoot.addView(tvCanStatus);
+        }
         runCan("224");
         runCan("WorkHours");
         runCan("can");
