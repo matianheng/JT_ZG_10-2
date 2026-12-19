@@ -158,14 +158,27 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         if (homeExactView != null) {
             final Handler logoHandler = new Handler();
             final Runnable logoLongPress = () -> ActivityUtils.startActivity(CalibActivity.class);
+            final Runnable muteLongPress = () -> {
+                // 长按静音键2秒: 回原厂旧首页
+                homeExactView.setVisibility(View.GONE);
+                View old = findViewById(R.id.ll_set_up);
+                if (old != null) { View parent = (View) old.getParent(); while (parent != null && parent.getId() == View.NO_ID) parent = (View) parent.getParent(); }
+                android.widget.Toast.makeText(MainActivity.this, "已切换原厂页面, 重启恢复新首页", android.widget.Toast.LENGTH_SHORT).show();
+                setContentView(R.layout.main_layout);
+                initView(); initData();
+            };
             homeExactView.setOnTouchListener((v, e) -> {
                 boolean inLogo = e.getX() < 260 && e.getY() < 120;
+                boolean inMute = e.getX() > v.getWidth() - 140 && e.getY() > v.getHeight() - 110;
                 if (e.getAction() == MotionEvent.ACTION_DOWN && inLogo) {
                     logoHandler.postDelayed(logoLongPress, 600);
+                } else if (e.getAction() == MotionEvent.ACTION_DOWN && inMute) {
+                    logoHandler.postDelayed(muteLongPress, 2000);
                 } else if (e.getAction() == MotionEvent.ACTION_UP
                         || e.getAction() == MotionEvent.ACTION_CANCEL
-                        || (e.getAction() == MotionEvent.ACTION_MOVE && !inLogo)) {
+                        || (e.getAction() == MotionEvent.ACTION_MOVE && !inLogo && !inMute)) {
                     logoHandler.removeCallbacks(logoLongPress);
+                    logoHandler.removeCallbacks(muteLongPress);
                 }
                 return false;
             });
