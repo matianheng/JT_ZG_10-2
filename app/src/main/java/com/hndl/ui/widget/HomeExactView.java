@@ -1334,7 +1334,7 @@ public class HomeExactView extends View {
             if (i == 0 && bmpNavHome != null) drawNavImg(c, bmpNavHome, icx, icy, active || pressed);
             else if (i == 1 && bmpNavGongkuang != null) drawNavImg(c, bmpNavGongkuang, icx, icy, active || pressed);
             else if (i == 2) icon(c, "info", icx, icy, 23, fg);
-            else if (i == 3) icon(c, "brickwall", icx, icy, 23, fg);
+            else if (i == 3) text(c, AppData.sectionArm == 1 ? "6节" : "5节", icx, icy + 8, 22, fg, true, Paint.Align.CENTER);
             else if (i == 4) icon(c, "settings", icx, icy, 23, fg);
             else if (i == 5) drawOutriggerKey(c, icx, icy, leg, fg);
             else if (i == 6) drawHookKey(c, icx, icy, d, fg);
