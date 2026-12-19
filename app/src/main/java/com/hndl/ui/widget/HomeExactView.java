@@ -1334,7 +1334,7 @@ public class HomeExactView extends View {
             if (i == 0 && bmpNavHome != null) drawNavImg(c, bmpNavHome, icx, icy, active || pressed);
             else if (i == 1 && bmpNavGongkuang != null) drawNavImg(c, bmpNavGongkuang, icx, icy, active || pressed);
             else if (i == 2) icon(c, "info", icx, icy, 23, fg);
-            else if (i == 3) text(c, AppData.sectionArm == 1 ? "6节" : "5节", icx, icy + 8, 22, fg, true, Paint.Align.CENTER);
+            else if (i == 3) drawSectionKey(c, icx, icy, fg);
             else if (i == 4) icon(c, "settings", icx, icy, 23, fg);
             else if (i == 5) drawOutriggerKey(c, icx, icy, leg, fg);
             else if (i == 6) drawHookKey(c, icx, icy, d, fg);
@@ -1446,6 +1446,20 @@ public class HomeExactView extends View {
         c.restore();
     }
 
+    private void drawSectionKey(Canvas c, float cx, float cy, int fg) {
+        // 伸缩臂图标: 斜臂分段, 段数=实际臂节
+        int n = AppData.sectionArm == 1 ? 6 : 5;
+        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        for (int k = 0; k < n; k++) {
+            float t0 = k / (float) n, t1 = (k + 0.82f) / n;
+            p.setStrokeWidth(7f - k * 0.7f);
+            c.drawLine(cx - 18 + 36 * t0, cy + 12 - 24 * t0, cx - 18 + 36 * t1, cy + 12 - 24 * t1, p);
+        }
+        p.setStrokeWidth(3f);
+        c.drawLine(cx - 18, cy + 12, cx - 18, cy + 16, p);
+        c.drawLine(cx - 24, cy + 16, cx - 10, cy + 16, p);
+    }
     private void drawReevingKey(Canvas c, float cx, float cy, int fg) {
         c.save(); c.translate(cx - 16, cy - 12); c.scale(32f / 48f, 24f / 36f);
         p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg);
@@ -1459,6 +1473,7 @@ public class HomeExactView extends View {
         path.moveTo(38.5f, 11); path.lineTo(38.5f, 25);
         path.moveTo(6, 27); path.lineTo(42, 27);
         c.drawPath(path, p);
+        c.drawArc(new android.graphics.RectF(18, 27, 30, 36), 0, 180, false, p);
         c.restore();
     }
 
