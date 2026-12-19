@@ -55,7 +55,7 @@ public class HomeExactView extends View {
 
     private Activity activity;
     private FrameLayout camContainer;
-    private float scale = 1f, offX = 0f, offY = 0f;
+    private float scale = 1f, scaleY = 1f, offX = 0f, offY = 0f;
 
     private Bitmap bmpLogo, bmpCrane, bmpVideo, bmpNavHome, bmpNavGongkuang;
 
@@ -538,7 +538,7 @@ public class HomeExactView extends View {
         super.onDraw(canvas);
         ensureBitmaps();
         float w = getWidth(), h = getHeight();
-        scale = w / 1024f;
+        scale = w / 1024f; scaleY = h / 600f;
         offX = 0f; offY = 0f;
         fillRect(canvas, 0, 0, w, h, 0xFF010409);
         canvas.save();
@@ -1577,7 +1577,7 @@ public class HomeExactView extends View {
     public boolean onTouchEvent(MotionEvent e) {
         if (e.getAction() != MotionEvent.ACTION_DOWN) return true;
         float dx = (e.getX() - offX) / scale;
-        float dy = (e.getY() - offY) / scale;
+        float dy = (e.getY() - offY) / scaleY;
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit hit = hits.get(i);
             if (hit.r.contains(dx, dy)) {
