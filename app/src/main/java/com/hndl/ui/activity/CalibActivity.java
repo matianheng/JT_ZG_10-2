@@ -225,6 +225,9 @@ public class CalibActivity extends BaseActivity {
     private final EditText[] rowMeas = new EditText[ROWS.length];
     private final EditText[] rowWeight = new EditText[ROWS.length];
     private int cur = 0;
+    private android.net.wifi.WifiManager.LocalOnlyHotspotReservation hotspotRes;
+    private java.net.ServerSocket calibServer;
+    private String hotspotSsid = "", hotspotPass = "", csvBackupPath = "";
     private Button btnRestore;
     // 删除栈: 逗号分隔的行号(0起), 持久化; 已删行=栈中行, 数据保留不擦, 恢复即弹出
     private java.util.ArrayList<Integer> delStack() {
@@ -475,56 +478,250 @@ public class CalibActivity extends BaseActivity {
         int corr = (int) Math.round(-42 * a + b * 100);
         sendGainCorr(gain, corr);
     }
+    // 热点导入/导出: 用系统正规 LocalOnlyHotspot 接口(旧反射 setWifiApEnabled 在安卓10+被禁, 必失败)
     private void exportData() {
-        // 开屏热点, 手机连上后扫码: 下载Excel / 上传导入文件
+        csvBackupPath = saveCsvBackup();
+        String perm = android.os.Build.VERSION.SDK_INT >= 33
+            ? "android.permission.NEARBY_WIFI_DEVICES" : android.Manifest.permission.ACCESS_FINE_LOCATION;
+        if (checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            tvCount.setText("开热点需要定位/附近设备权限, 请点允许");
+            requestPermissions(new String[]{perm, android.Manifest.permission.ACCESS_FINE_LOCATION}, 88);
+            return;
+        }
+        android.location.LocationManager lm = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+        boolean locOn = lm != null && (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+            || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER));
+        if (!locOn) {
+            new android.app.AlertDialog.Builder(this).setTitle("定位总开关未开")
+                .setMessage("安卓规定: 定位总开关关着时, 应用开不了热点也扫不到WiFi。\n请先去设置打开定位, 回来再点开热点。\n数据已备份到: " + csvBackupPath)
+                .setPositiveButton("去设置", (d, w) -> {
+                    try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
+                    catch (Exception e) { tvCount.setText("打不开定位设置: " + e.getMessage()); }
+                })
+                .setNegativeButton("仍要试", (d, w) -> startHotspot())
+                .show();
+            return;
+        }
+        startHotspot();
+    }
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] grants) {
+        super.onRequestPermissionsResult(req, perms, grants);
+        if (req != 88) return;
+        for (int g : grants) if (g == android.content.pm.PackageManager.PERMISSION_GRANTED) { exportData(); return; }
+        hotspotFailed("权限被拒绝(定位/附近设备)。没有这个权限系统不让应用开热点");
+    }
+    private void startHotspot() {
+        if (hotspotRes != null) { showHotspotInfo(); return; }
+        android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wm == null) { hotspotFailed("系统没有WiFi服务"); return; }
+        tvCount.setText("正在开启热点...");
         try {
-            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            android.net.wifi.WifiConfiguration cfg = new android.net.wifi.WifiConfiguration();
-            cfg.SSID = "JUNTON-CALIB"; cfg.preSharedKey = "12345678";
-            cfg.allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.WPA_PSK);
-            java.lang.reflect.Method m = wm.getClass().getMethod("setWifiApEnabled", android.net.wifi.WifiConfiguration.class, boolean.class);
-            m.invoke(wm, cfg, true);
-        } catch (Exception e) { tvCount.setText("热点开启失败, 手动开热点后重试: " + e.getMessage()); }
-        new Thread(() -> {
-            try {
-                java.net.ServerSocket ss = new java.net.ServerSocket(18080);
-                runOnUiThread(() -> showQr("http://192.168.43.1:18080/"));
-                while (true) {
-                    java.net.Socket sock = ss.accept();
-                    java.io.InputStream in = sock.getInputStream();
-                    byte[] buf = new byte[65536]; int n = in.read(buf);
-                    String req = new String(buf, 0, Math.max(n, 0), "UTF-8");
-                    java.io.OutputStream out = sock.getOutputStream();
-                    if (req.startsWith("POST")) {
-                        int pos = req.indexOf("\r\n\r\n");
-                        String bodyText = pos >= 0 ? req.substring(pos + 4) : "";
-                        importCsvText(bodyText);
-                        byte[] body = "导入完成".getBytes("UTF-8");
-                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
-                        out.write(body);
-                    } else if (req.contains("/calib.csv")) {
-                        byte[] body = buildCsv().getBytes("UTF-8");
-                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
-                        out.write(body);
-                    } else {
-                        String html = "<html><meta charset=utf-8><body><h2>骏通标定数据</h2>"
-                            + "<p><a href=/calib.csv>下载Excel(csv)</a></p>"
-                            + "<form method=POST enctype=text/plain><textarea name=d rows=12 cols=60 placeholder=粘贴csv内容></textarea><br><input type=submit value=导入></form></body></html>";
-                        byte[] body = html.getBytes("UTF-8");
-                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
-                        out.write(body);
-                    }
-                    out.flush(); sock.close();
+            wm.startLocalOnlyHotspot(new android.net.wifi.WifiManager.LocalOnlyHotspotCallback() {
+                @Override public void onStarted(android.net.wifi.WifiManager.LocalOnlyHotspotReservation res) {
+                    hotspotRes = res;
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            android.net.wifi.SoftApConfiguration c = res.getSoftApConfiguration();
+                            hotspotSsid = c.getSsid(); hotspotPass = c.getPassphrase();
+                            if ((hotspotSsid == null || hotspotSsid.isEmpty()) && android.os.Build.VERSION.SDK_INT >= 33 && c.getWifiSsid() != null)
+                                hotspotSsid = c.getWifiSsid().toString().replace("\"", "");
+                        } else {
+                            android.net.wifi.WifiConfiguration wc = res.getWifiConfiguration();
+                            if (wc != null) {
+                                hotspotSsid = wc.SSID == null ? "" : wc.SSID.replace("\"", "");
+                                hotspotPass = wc.preSharedKey == null ? "" : wc.preSharedKey.replace("\"", "");
+                            }
+                        }
+                    } catch (Exception e) { hotspotSsid = ""; hotspotPass = ""; }
+                    runOnUiThread(() -> tvCount.setText("热点已开启: " + hotspotSsid + " 正在起服务..."));
+                    showHotspotInfo();
                 }
-            } catch (Exception e) { runOnUiThread(() -> tvCount.setText("服务启动失败: " + e.getMessage())); }
+                @Override public void onFailed(int reason) {
+                    String why = reason == 1 ? "无可用信道" : reason == 3 ? "与当前WiFi模式冲突(先关WiFi连接再试)"
+                        : reason == 4 ? "系统禁止开热点(运营商/系统策略限制)" : "系统拒绝(原因码" + reason + ")";
+                    runOnUiThread(() -> hotspotFailed(why));
+                }
+                @Override public void onStopped() {
+                    hotspotRes = null;
+                    runOnUiThread(() -> tvCount.setText("热点已停止"));
+                }
+            }, new Handler(android.os.Looper.getMainLooper()));
+        } catch (Exception e) { hotspotFailed(e.getClass().getSimpleName() + ": " + e.getMessage()); }
+    }
+    private void hotspotFailed(String why) {
+        tvCount.setText("热点开启失败: " + why);
+        new android.app.AlertDialog.Builder(this).setTitle("热点开启失败")
+            .setMessage("原因: " + why + "\n\n替代办法: 去系统设置里手动开热点(设置→网络→热点), 手机连上后回来点「只起服务」, 一样能扫码导入/导出。\n数据已备份到: " + csvBackupPath)
+            .setPositiveButton("去系统设置", (d, w) -> {
+                try { startActivity(new android.content.Intent("android.settings.TETHER_SETTINGS")); }
+                catch (Exception e1) {
+                    try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)); }
+                    catch (Exception e2) { tvCount.setText("打不开系统设置: " + e2.getMessage()); }
+                }
+            })
+            .setNeutralButton("只起服务", (d, w) -> { hotspotSsid = "(手动热点)"; hotspotPass = ""; showHotspotInfo(); })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+    private String saveCsvBackup() {
+        StringBuilder paths = new StringBuilder();
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir != null) {
+                java.io.File f = new java.io.File(dir, "calib.csv");
+                java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                o.write(buildCsv().getBytes("UTF-8")); o.close();
+                paths.append(f.getAbsolutePath());
+            }
+        } catch (Exception ignored) {}
+        try {
+            java.io.File f = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS), "calib.csv");
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            o.write(buildCsv().getBytes("UTF-8")); o.close();
+            if (paths.length() > 0) paths.append(" ; ");
+            paths.append(f.getAbsolutePath());
+        } catch (Exception ignored) {}
+        return paths.length() == 0 ? "(备份失败)" : paths.toString();
+    }
+    private synchronized boolean ensureServer() {
+        if (calibServer != null && !calibServer.isClosed()) return true;
+        try {
+            calibServer = new java.net.ServerSocket(18080);
+        } catch (Exception e) {
+            runOnUiThread(() -> tvCount.setText("服务启动失败(端口18080): " + e.getMessage()));
+            return false;
+        }
+        new Thread(() -> {
+            while (calibServer != null && !calibServer.isClosed()) {
+                try {
+                    final java.net.Socket sock = calibServer.accept();
+                    new Thread(() -> handleClient(sock)).start();
+                } catch (Exception e) { break; }
+            }
+        }).start();
+        return true;
+    }
+    private void handleClient(java.net.Socket sock) {
+        try {
+            java.io.InputStream in = sock.getInputStream();
+            java.io.ByteArrayOutputStream head = new java.io.ByteArrayOutputStream();
+            int matched = 0; int ch;
+            while ((ch = in.read()) != -1) {
+                head.write(ch);
+                if ((matched == 0 && ch == '\r') || (matched == 1 && ch == '\n')
+                        || (matched == 2 && ch == '\r') || (matched == 3 && ch == '\n')) matched++;
+                else matched = ch == '\r' ? 1 : 0;
+                if (matched == 4 || head.size() > 16384) break;
+            }
+            String reqHead = head.toString("UTF-8");
+            int contentLen = 0;
+            for (String line : reqHead.split("\r\n"))
+                if (line.toLowerCase().startsWith("content-length:"))
+                    try { contentLen = Integer.parseInt(line.substring(15).trim()); } catch (Exception ignored) {}
+            byte[] bodyBuf = new byte[Math.max(contentLen, 0)]; int got = 0;
+            while (got < contentLen) {
+                int n = in.read(bodyBuf, got, contentLen - got);
+                if (n < 0) break;
+                got += n;
+            }
+            java.io.OutputStream out = sock.getOutputStream();
+            if (reqHead.startsWith("POST")) {
+                importCsvText(new String(bodyBuf, 0, got, "UTF-8"));
+                byte[] body = "导入完成, 回屏上看行数".getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                out.write(body);
+            } else if (reqHead.contains("/calib.csv")) {
+                byte[] body = buildCsv().getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                out.write(body);
+            } else {
+                String html = "<html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body><h2>骏通标定数据</h2>"
+                    + "<p><a href=/calib.csv>下载Excel(csv)</a></p>"
+                    + "<form method=POST enctype=text/plain><textarea name=d rows=12 style='width:95%' placeholder=粘贴csv内容></textarea><br><input type=submit value=导入 style='font-size:20px'></form></body></html>";
+                byte[] body = html.getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                out.write(body);
+            }
+            out.flush(); sock.close();
+        } catch (Exception ignored) {
+            try { sock.close(); } catch (Exception ignored2) {}
+        }
+    }
+    private java.util.ArrayList<String> localIps() {
+        java.util.ArrayList<String> ap = new java.util.ArrayList<>(), other = new java.util.ArrayList<>();
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();
+            while (en.hasMoreElements()) {
+                java.net.NetworkInterface ni = en.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                String name = ni.getName().toLowerCase();
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress a = addrs.nextElement();
+                    if (!(a instanceof java.net.Inet4Address)) continue;
+                    String ip = a.getHostAddress();
+                    if (name.startsWith("ap") || name.startsWith("swlan") || name.equals("wlan1") || name.startsWith("p2p"))
+                        ap.add(ip);
+                    else other.add(name + "=" + ip);
+                }
+            }
+        } catch (Exception ignored) {}
+        ap.addAll(other);
+        return ap;
+    }
+    private void showHotspotInfo() {
+        new Thread(() -> {
+            boolean ok = ensureServer();
+            String ip = null;
+            for (int i = 0; i < 12 && ip == null; i++) {
+                for (String cand : localIps()) {
+                    String v = cand.contains("=") ? cand.substring(cand.indexOf('=') + 1) : cand;
+                    if (v.startsWith("192.168.")) { ip = v; break; }
+                }
+                if (ip == null) try { Thread.sleep(500); } catch (Exception ignored) {}
+            }
+            final String fIp = ip; final boolean fOk = ok;
+            final String allIps = localIps().toString();
+            runOnUiThread(() -> {
+                String url = fIp == null ? "" : "http://" + fIp + ":18080/";
+                String msg = "1. 手机连WiFi热点:\n名称: " + hotspotSsid
+                    + (hotspotPass == null || hotspotPass.isEmpty() ? "" : "\n密码: " + hotspotPass)
+                    + "\n2. 连上后扫下面二维码, 或浏览器打开:\n" + (url.isEmpty() ? "(没取到热点IP, 本机IP: " + allIps + ")" : url)
+                    + "\n3. 网页里下载Excel / 粘贴csv导入"
+                    + (fOk ? "" : "\n注意: 服务没起来, 看顶部提示")
+                    + "\n数据备份: " + csvBackupPath;
+                android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+                box.setOrientation(android.widget.LinearLayout.VERTICAL); box.setPadding(40, 20, 40, 20);
+                TextView tv = new TextView(this); tv.setText(msg); tv.setTextSize(19); box.addView(tv);
+                if (!url.isEmpty()) {
+                    try {
+                        com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
+                            .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 520, 520);
+                        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(520, 520, android.graphics.Bitmap.Config.RGB_565);
+                        for (int x = 0; x < 520; x++) for (int y = 0; y < 520; y++)
+                            bmp.setPixel(x, y, m.get(x, y) ? Color.BLACK : Color.WHITE);
+                        ImageView iv = new ImageView(this); iv.setImageBitmap(bmp); box.addView(iv);
+                    } catch (Exception e) { tv.setText(msg + "\n二维码生成失败, 手动输上面的网址"); }
+                }
+                new android.app.AlertDialog.Builder(this).setTitle("热点导入/导出").setView(box)
+                    .setPositiveButton("关闭(热点保持开)", null).show();
+                tvCount.setText("热点: " + hotspotSsid + "  " + url);
+            });
         }).start();
     }
     private void importCsvText(String text) {
-        int cnt = 0;
+        int cnt = 0; java.util.ArrayList<Integer> impDel = new java.util.ArrayList<>();
+        boolean hasDel = false;
         for (String line : text.split("\n")) {
             line = line.trim();
             if (line.startsWith("d=")) line = line.substring(2);
-            if (line.startsWith("STRUCT,")) {
+            if (line.startsWith("DELETED,")) {
+                hasDel = true;
+                try { int di = Integer.parseInt(line.split(",", 2)[1].trim());
+                    if (di >= 0 && di < ROWS.length && !impDel.contains(di)) impDel.add(di); } catch (Exception ignored) {}
+            } else if (line.startsWith("STRUCT,")) {
                 String[] f = line.split(",", 3);
                 if (f.length == 3) sp.edit().putString(f[1], f[2]).apply();
             } else {
@@ -535,20 +732,9 @@ public class CalibActivity extends BaseActivity {
                     } } catch (Exception ignored) {}
             }
         }
+        if (hasDel) saveDelStack(impDel);
         final int c = cnt;
         runOnUiThread(() -> { refresh(); tvCount.setText("热点导入完成 " + c + " 行"); });
-    }
-    private void showQr(String url) {
-        try {
-            com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
-                .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 520, 520);
-            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(520, 520, android.graphics.Bitmap.Config.RGB_565);
-            for (int x = 0; x < 520; x++) for (int y = 0; y < 520; y++)
-                bmp.setPixel(x, y, m.get(x, y) ? Color.BLACK : Color.WHITE);
-            ImageView iv = new ImageView(this); iv.setImageBitmap(bmp);
-            new android.app.AlertDialog.Builder(this).setTitle("手机连同一热点扫码下载\n" + url).setView(iv)
-                .setPositiveButton("关闭", null).show();
-        } catch (Exception e) { tvCount.setText("二维码生成失败 " + url); }
     }
     @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
         super.onActivityResult(req, res, data);
