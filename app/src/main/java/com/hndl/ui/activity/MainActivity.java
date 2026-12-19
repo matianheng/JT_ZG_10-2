@@ -777,16 +777,19 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                 canData_1F4 = canData;
                 int codeSeven= getInteger(canData[7]);
                 if (((codeSeven >> 2) & 0x01)==1){
+                    AppData.sectionArm=0;
                     ivSectionArmState.setVisibility(View.VISIBLE);
                     ivSectionArmState.setImageResource(R.drawable.five_section_arm_state_icon);
                     tvSectionArmState.setText(getString(R.string.five_section_arm));
                     tvSectionArmState.setTextColor(getColor(R.color.white));
                 }else if(((codeSeven >> 1) & 0x01)==1){
+                    AppData.sectionArm=1;
                     ivSectionArmState.setVisibility(View.VISIBLE);
                     ivSectionArmState.setImageResource(R.drawable.six_section_arm_state_icon);
                     tvSectionArmState.setText(getString(R.string.six_section_arm));
                     tvSectionArmState.setTextColor(getColor(R.color.white));
                 }else {
+                    AppData.sectionArm=2;
                     ivSectionArmState.setVisibility(View.GONE);
                     tvSectionArmState.setText(getString(R.string.arm_joint_mode_error));
                     tvSectionArmState.setTextColor(getColor(R.color.red));
