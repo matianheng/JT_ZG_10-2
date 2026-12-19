@@ -714,7 +714,7 @@ public class HomeExactView extends View {
         line(c, sx(456), sy(1069), sx(1021), sy(566), dashCol, 2.2f * s, true);
         c.save();
         c.rotate(-41.54f, sx(925), sy(685));
-        textHalo(c, f2(SECTION2) + " m", sx(925), sy(685), 85 * s, tDim, true, Paint.Align.CENTER, halo, 5 * s);
+        textHalo(c, "-- m", sx(925), sy(685), 85 * s, tDim, true, Paint.Align.CENTER, halo, 5 * s);
         c.restore();
         // 吊重标签
         int pctState = d.loadPercent >= 100 ? 2 : d.loadPercent >= 90 ? 1 : 0;
@@ -738,7 +738,7 @@ public class HomeExactView extends View {
         textHalo(c, f1(d.counterweight), cwX + 120 * s, cwY + 68 * s, 72 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
         textHalo(c, "t", cwX + 276 * s, cwY + 68 * s, 45 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
         textHalo(c, "后移", cwX, cwY + 132 * s, 36 * s, tLab, true, Paint.Align.LEFT, halo, 5 * s);
-        textHalo(c, String.valueOf((int) CW_SHIFT), cwX + 120 * s, cwY + 136 * s, 72 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
+        textHalo(c, "--", cwX + 120 * s, cwY + 136 * s, 72 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
         textHalo(c, "mm", cwX + 276 * s, cwY + 136 * s, 45 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
         p.setStyle(Paint.Style.FILL); p.setShader(null); p.setColor(0xFF22C55E);
         c.drawCircle(cwX + 14 * s, cwY + 180 * s, 13 * s, p);
@@ -926,11 +926,11 @@ public class HomeExactView extends View {
         c.drawCircle(x + 10 + 10 + 15, envY + envH / 2f, 15, p);
         icon(c, "wind", x + 35, envY + envH / 2f, 23, accent());
         text(c, "风速", x + 58, envY + 20, 11, textDim(), false, Paint.Align.LEFT);
-        text(c, f1(WIND_SPEED) + " m/s", x + 58, envY + 43, 19, value(), true, Paint.Align.LEFT);
+        text(c, "-- m/s", x + 58, envY + 43, 19, value(), true, Paint.Align.LEFT);
         float rx = x + w - 20;
         icon(c, "thermo", rx - 118, envY + 15, 13, accent());
         text(c, "温度", rx - 108, envY + 19, 11, textDim(), false, Paint.Align.LEFT);
-        text(c, f1(TEMPERATURE) + "°C", rx, envY + 21, 15, value(), true, Paint.Align.RIGHT);
+        text(c, "--°C", rx, envY + 21, 15, value(), true, Paint.Align.RIGHT);
         icon(c, "warn", rx - 118, envY + 36, 13, 0xFFF5B800);
         text(c, "风级", rx - 108, envY + 40, 11, textDim(), false, Paint.Align.LEFT);
         text(c, f1(WIND_LEVEL) + " 级", rx, envY + 42, 15, value(), true, Paint.Align.RIGHT);
@@ -1135,7 +1135,7 @@ public class HomeExactView extends View {
 
     private void drawStatus(Canvas c, Data d, float x, float y, float w, float h) {
         String[] labels = {"幅度", "高度", "长度", "角度", "重量", "二节臂"};
-        String[] vals = {f1(d.radius), f1(d.height), f1(d.boomLength), f1(d.angle), f1(d.weight), f2(SECTION2)};
+        String[] vals = {f1(d.radius), f1(d.height), f1(d.boomLength), f1(d.angle), f1(d.weight), "--"};
         String[] units = {"m", "m", "m", "°", "t", "m"};
         float gx = x + 11, gy = y + 6, gw = w - 22, gh = h - 11;
         float cellW = (gw - 5) / 2f, cellH = (gh - 10) / 3f;
