@@ -456,18 +456,21 @@ public class CalibActivity extends BaseActivity {
         double sx=0, sy=0, sxx=0, sxy=0; int n=0;
         for (int i=0;i<ROWS.length;i++) {
             String saved = sp.getString("row_"+i, null);
-            if (saved == null || saved.isEmpty()) continue;
+            if (saved == null || saved.isEmpty() || saved.equals("DELETED")) continue;
             String aw = pick(saved, "实重");
             if (aw.isEmpty()) continue;
             double x = Double.parseDouble(aw);
             double y = Double.parseDouble(sp.getString("weight_"+i, ROWS[i][3]+"")) + 0.2;
             sx+=x; sy+=y; sxx+=x*x; sxy+=x*y; n++;
         }
-        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); return; }
-        double a = (n*sxy - sx*sy) / (n*sxx - sx*sx);
+        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); sp.edit().putBoolean("fit_use", false).apply(); return; }
+        double denom = n*sxx - sx*sx;
+        if (denom < 1.0) { tvCount.setText("吊重跨度太小, 采不同重量再融合"); sp.edit().putBoolean("fit_use", false).apply(); return; }
+        double a = (n*sxy - sx*sy) / denom;
         double b = (sy - a*sx) / n;
+        if (a < 0.7 || a > 1.3 || Math.abs(b) > 1.0) { tvCount.setText("拟合超出安全范围 a=" + a + " b=" + b + ", 已拒绝"); sp.edit().putBoolean("fit_use", false).apply(); return; }
         int gain = (int) Math.round(895 * a);
-        int corr = (int) Math.round(-42 + b * 100);
+        int corr = (int) Math.round(-42 * a + b * 100);
         sendGainCorr(gain, corr);
     }
     private void exportData() {
