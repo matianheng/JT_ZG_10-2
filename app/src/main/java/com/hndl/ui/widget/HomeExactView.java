@@ -1358,7 +1358,7 @@ public class HomeExactView extends View {
                 }
             }
             c.restore();
-            hits.add(new Hit(kx, y, kx + keyW, y + h, A_KEY, i));
+            hits.add(new Hit(kx, y - 8, kx + keyW, y + h + 11, A_KEY, i)); // 点击区上下放大, 防触摸坐标偏差点不中
         }
         // 中间方向键
         float dpadCx = x + 5 * (keyW + 6) + 51;
@@ -1515,6 +1515,11 @@ public class HomeExactView extends View {
     // ---------- 交互 ----------
     private void clickLegacy(int id) {
         if (activity == null) return;
+        // 直达MainActivity.onClick, 不走隐藏(GONE)控件的performClick
+        if (activity instanceof com.hndl.ui.activity.MainActivity) {
+            ((com.hndl.ui.activity.MainActivity) activity).handleHomeKey(id);
+            return;
+        }
         View v = activity.findViewById(id);
         if (v != null) v.performClick();
     }

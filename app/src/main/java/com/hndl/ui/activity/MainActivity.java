@@ -322,6 +322,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     protected void onStart() {
         super.onStart();
+        AppData.isCanData = true; // Splash/低功耗会置false, 回首页必须恢复, 否则收发全被门控丢弃
+        // 直进首页时串口/CAN口可能还没打开完, 滤波下发会被丢; 延迟重发两次保底
+        new Handler().postDelayed(() -> { AppData.isCanData = true; initCanFilter(); }, 600);
+        new Handler().postDelayed(() -> { AppData.isCanData = true; initCanFilter(); }, 2500);
         AppData.indexVirtual.set(0);
         if (timerDate==null){
             timerDate=new Timer();
@@ -390,6 +394,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     protected void onResume() {
         super.onResume();
+        AppData.isCanData = true;
         openAhd();
         isAhdOne=true;
         startDisplayAlarmInfo();
@@ -484,12 +489,16 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     Runnable runnable_604 = new Runnable() {
         @Override
         public void run() {
-            if (AppData.isVirtualAlarm){
-                ivVirtualWallAlarm.setVisibility(View.VISIBLE);
-            }else {
-                ivVirtualWallAlarm.setVisibility(View.GONE);
-            }
-            setCanData_604();
+            try {
+                // 调度线程里直接改View会抛CalledFromWrongThreadException,
+                // scheduleAtFixedRate一抛异常后续周期全停, 工况就再也读不回
+                ThreadUtils.runOnUiThread(() -> {
+                    if (ivVirtualWallAlarm != null) {
+                        ivVirtualWallAlarm.setVisibility(AppData.isVirtualAlarm ? View.VISIBLE : View.GONE);
+                    }
+                });
+                setCanData_604();
+            } catch (Exception ignored) { }
         }
     };
     Runnable runnable_224 = new Runnable() {
@@ -529,8 +538,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                 tvEngineSpeed.setText(engineSpeed);
             });
             AppData.reckonByTime = AppData.reckonByTime + 1;
-            byte[] data = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, 0x00};
-            canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x710+AppData.nodeID, data));
+            try {
+                byte[] data = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, 0x00};
+                canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x710+AppData.nodeID, data));
+            } catch (Exception ignored) { }
         }
     };
 
@@ -588,6 +599,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     private byte[] canData_1DFF32D1;
     private byte[] canData_2E8;
     private byte[] mModifyWorkingCanData = new byte[]{0x23, 0x10, 0x20, 0x01, 0x00, 0x00, 0x00, 0x00};
+    private volatile boolean workingDataReady = false; // 0x2010工况读回后才允许切换发送, 防零值冲掉其他工况位
     private byte busData = 0x01;
 
     @Override
@@ -702,6 +714,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                 for (int i = 4; i < 8; i++) {
                     mModifyWorkingCanData[i] = canData[i];
                 }
+                workingDataReady = true;
                 if (canState == 0) {
                     if (scheduled604 != null) {
                         scheduled604.cancel(true);
@@ -1000,6 +1013,27 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         }
     }
 
+    /** exact首页底栏键直达原onClick, 不依赖隐藏控件performClick */
+    public void handleHomeKey(int id) {
+        View v = findViewById(id);
+        if (v != null) onClick(v);
+    }
+
+    /** 切换发送: 工况未读回先请求读回不发零值; 发送失败弹提示不再静默 */
+    private boolean sendWorkingData() {
+        if (!workingDataReady) {
+            AppData.isCanData = true;
+            setCanData_604();
+            Toast.makeText(this, "工况未读回, 已请求读回, 稍等再点", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        boolean ok = canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, mModifyWorkingCanData));
+        if (!ok) {
+            Toast.makeText(this, "发送失败: 串口/CAN未就绪", Toast.LENGTH_SHORT).show();
+        }
+        return ok;
+    }
+
     @Override
     public void onClick(View view) {
         switch (view.getId()) {
@@ -1018,7 +1052,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                     }
                     mModifyWorkingCanData[5] = (byte) (legState | (byte) (state << 2));
                     canState = 1;
-                    canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x600+AppData.nodeID, mModifyWorkingCanData));
+                    sendWorkingData();
                     break;
                 }
             }
@@ -1071,7 +1105,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                     //}
                     tvMagnification.setText(magnification + "");
                     canState = 1;
-                    canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x600+AppData.nodeID, mModifyWorkingCanData));
+                    sendWorkingData();
                 }
                 break;
             }
@@ -1127,7 +1161,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                     mModifyWorkingCanData[4] = (byte) (workArm | (byte) (magnification << 3));
                     mModifyWorkingCanData[5] = (byte) (angleState | (byte) (armAngle << 6));
                     canState = 1;
-                    canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x600+AppData.nodeID, mModifyWorkingCanData));
+                    sendWorkingData();
                 }
                 break;
             }

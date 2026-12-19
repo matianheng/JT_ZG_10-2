@@ -65,6 +65,9 @@ public class CanSerialManager {
         if (serialPort != null && AppData.isCanData && com.hndl.serialport.SerialPortUtils.nativeAvailable){
             return serialPort.sendUartFunJNI(sendBytes) != -1;
         }else{
+            Log.w(TAG, "sendBytes dropped: serialPort=" + (serialPort != null)
+                    + " isCanData=" + AppData.isCanData
+                    + " nativeAvailable=" + com.hndl.serialport.SerialPortUtils.nativeAvailable);
             return false;
         }
     }
