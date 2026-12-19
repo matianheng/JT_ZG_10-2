@@ -277,9 +277,7 @@ public class ModelSelectionActivity extends BaseActivity implements View.OnClick
                 break;
             }
             case R.id.btn_confirm:{
-                if (AppData.modelType==model_type){
-                    return;
-                }
+                // 即使与本地记录相同也真发写入帧: 本地默认车型不等于控制器已切换
                 showDialog(1,3,getString(R.string.select_this_model));
             }
         }
