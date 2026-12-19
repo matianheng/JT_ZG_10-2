@@ -641,18 +641,33 @@ public class CalibActivity extends BaseActivity {
             }
             java.io.OutputStream out = sock.getOutputStream();
             if (reqHead.startsWith("POST")) {
-                importCsvText(new String(bodyBuf, 0, got, "UTF-8"));
-                byte[] body = "导入完成, 回屏上看行数".getBytes("UTF-8");
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                int impCnt = importCsvText(new String(bodyBuf, 0, got, "UTF-8"));
+                byte[] body = ("<meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                    + "<body style='font-size:22px;padding:20px'><b>导入完成 " + impCnt + " 行</b>"
+                    + "<p><a href=/>返回</a></p></body>").getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
                 out.write(body);
             } else if (reqHead.contains("/calib.csv")) {
                 byte[] body = buildCsv().getBytes("UTF-8");
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nContent-Disposition: attachment; filename=calib.csv\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
                 out.write(body);
             } else {
-                String html = "<html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><body><h2>骏通标定数据</h2>"
-                    + "<p><a href=/calib.csv>下载Excel(csv)</a></p>"
-                    + "<form method=POST enctype=text/plain><textarea name=d rows=12 style='width:95%' placeholder=粘贴csv内容></textarea><br><input type=submit value=导入 style='font-size:20px'></form></body></html>";
+                String html = "<html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                    + "<body style='font-family:sans-serif;padding:16px'><h2>骏通标定数据</h2>"
+                    + "<p><a href=/calib.csv style='display:block;background:#1677ff;color:#fff;text-align:center;padding:18px;border-radius:12px;font-size:22px;text-decoration:none'>下载Excel(csv)</a></p>"
+                    + "<label style='display:block;background:#16a34a;color:#fff;text-align:center;padding:18px;border-radius:12px;font-size:22px'>选择csv文件导入"
+                    + "<input id=f type=file accept='.csv,text/csv,text/plain' style='display:none'></label>"
+                    + "<p id=msg style='font-size:20px;color:#16a34a'></p>"
+                    + "<p style='color:#888'>或粘贴csv内容:</p>"
+                    + "<form method=POST enctype=text/plain><textarea name=d rows=10 style='width:100%;font-size:16px' placeholder=粘贴csv内容></textarea>"
+                    + "<br><input type=submit value=粘贴导入 style='width:100%;padding:16px;font-size:22px;border-radius:12px'></form>"
+                    + "<script>document.getElementById('f').onchange=function(e){var file=e.target.files[0];if(!file)return;"
+                    + "var m=document.getElementById('msg');m.textContent='正在导入 '+file.name+' ...';"
+                    + "var r=new FileReader();r.onload=function(){fetch('/',{method:'POST',body:r.result})"
+                    + ".then(function(resp){return resp.text();}).then(function(t){m.innerHTML=t;})"
+                    + ".catch(function(err){m.textContent='导入失败: '+err;});};"
+                    + "r.onerror=function(){m.textContent='读文件失败';};r.readAsText(file,'UTF-8');};</script>"
+                    + "</body></html>";
                 byte[] body = html.getBytes("UTF-8");
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
                 out.write(body);
@@ -702,29 +717,35 @@ public class CalibActivity extends BaseActivity {
                 String msg = "1. 手机连WiFi热点:\n名称: " + hotspotSsid
                     + (hotspotPass == null || hotspotPass.isEmpty() ? "" : "\n密码: " + hotspotPass)
                     + "\n2. 连上后扫下面二维码, 或浏览器打开:\n" + (url.isEmpty() ? "(没取到热点IP, 本机IP: " + allIps + ")" : url)
-                    + "\n3. 网页里下载Excel / 粘贴csv导入"
+                    + "\n3. 网页里选文件导入 / 下载Excel"
                     + (fOk ? "" : "\n注意: 服务没起来, 看顶部提示")
                     + "\n数据备份: " + csvBackupPath;
                 android.widget.LinearLayout box = new android.widget.LinearLayout(this);
                 box.setOrientation(android.widget.LinearLayout.VERTICAL); box.setPadding(40, 20, 40, 20);
-                TextView tv = new TextView(this); tv.setText(msg); tv.setTextSize(19); box.addView(tv);
+                TextView tv = new TextView(this); tv.setText(msg); tv.setTextSize(18); box.addView(tv);
                 if (!url.isEmpty()) {
                     try {
                         com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
-                            .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 520, 520);
-                        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(520, 520, android.graphics.Bitmap.Config.RGB_565);
-                        for (int x = 0; x < 520; x++) for (int y = 0; y < 520; y++)
+                            .encode(url, com.google.zxing.BarcodeFormat.QR_CODE, 640, 640);
+                        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(640, 640, android.graphics.Bitmap.Config.RGB_565);
+                        for (int x = 0; x < 640; x++) for (int y = 0; y < 640; y++)
                             bmp.setPixel(x, y, m.get(x, y) ? Color.BLACK : Color.WHITE);
-                        ImageView iv = new ImageView(this); iv.setImageBitmap(bmp); box.addView(iv);
+                        ImageView iv = new ImageView(this); iv.setImageBitmap(bmp);
+                        android.widget.LinearLayout.LayoutParams ivLp =
+                            new android.widget.LinearLayout.LayoutParams(640, 640);
+                        ivLp.gravity = android.view.Gravity.CENTER_HORIZONTAL; ivLp.topMargin = 16;
+                        iv.setLayoutParams(ivLp); box.addView(iv);
                     } catch (Exception e) { tv.setText(msg + "\n二维码生成失败, 手动输上面的网址"); }
                 }
-                new android.app.AlertDialog.Builder(this).setTitle("热点导入/导出").setView(box)
+                android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+                scroll.addView(box);
+                new android.app.AlertDialog.Builder(this).setTitle("热点导入/导出").setView(scroll)
                     .setPositiveButton("关闭(热点保持开)", null).show();
                 tvCount.setText("热点: " + hotspotSsid + "  " + url);
             });
         }).start();
     }
-    private void importCsvText(String text) {
+    private int importCsvText(String text) {
         int cnt = 0; java.util.ArrayList<Integer> impDel = new java.util.ArrayList<>();
         boolean hasDel = false;
         for (String line : text.split("\n")) {
@@ -748,6 +769,7 @@ public class CalibActivity extends BaseActivity {
         if (hasDel) saveDelStack(impDel);
         final int c = cnt;
         runOnUiThread(() -> { refresh(); tvCount.setText("热点导入完成 " + c + " 行"); });
+        return cnt;
     }
     @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
         super.onActivityResult(req, res, data);
