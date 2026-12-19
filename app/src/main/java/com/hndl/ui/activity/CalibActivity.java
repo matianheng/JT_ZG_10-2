@@ -331,6 +331,15 @@ public class CalibActivity extends BaseActivity {
         });
         ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
         // 表头滚到顶部吸顶
+        Button btnFit = new Button(this);
+        btnFit.setText(sp.getBoolean("fit_use", false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用(点击启用)");
+        btnFit.setOnClickListener(v -> {
+            boolean use = !sp.getBoolean("fit_use", false);
+            sp.edit().putBoolean("fit_use", use).apply();
+            btnFit.setText(use ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用(点击启用)");
+            if (use) fitAndSend(); else sendGainCorr(895, -42);
+        });
+        rowsBox.addView(btnFit);
         headerInScroll = makeHeader();
         rowsBox.addView(headerInScroll);
         for (int i = 0; i < ROWS.length; i++) {
@@ -434,6 +443,32 @@ public class CalibActivity extends BaseActivity {
         for (String k : sp.getAll().keySet()) if (k.startsWith("struct_"))
             sb.append("STRUCT,").append(k).append(",").append(sp.getString(k,"")).append("\n");
         return sb.toString();
+    }
+    private void sendGainCorr(int gain, int corr) {
+        byte[] d1 = new byte[]{0x2B, 0x31, 0x20, 0x00, (byte) gain, (byte) (gain >> 8), 0, 0};
+        AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, d1));
+        byte[] d2 = new byte[]{0x2B, 0x32, 0x20, 0x00, (byte) corr, (byte) (corr >> 8), 0, 0};
+        AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, d2));
+        tvCount.setText("已下发增益 " + gain + " 偏置 " + corr);
+    }
+    private void fitAndSend() {
+        // 用已采集行做线性拟合: 目标(吊重+钩0.2) = a*显示重量 + b, 折算增益/偏置下发
+        double sx=0, sy=0, sxx=0, sxy=0; int n=0;
+        for (int i=0;i<ROWS.length;i++) {
+            String saved = sp.getString("row_"+i, null);
+            if (saved == null || saved.isEmpty()) continue;
+            String aw = pick(saved, "实重");
+            if (aw.isEmpty()) continue;
+            double x = Double.parseDouble(aw);
+            double y = Double.parseDouble(sp.getString("weight_"+i, ROWS[i][3]+"")) + 0.2;
+            sx+=x; sy+=y; sxx+=x*x; sxy+=x*y; n++;
+        }
+        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); return; }
+        double a = (n*sxy - sx*sy) / (n*sxx - sx*sx);
+        double b = (sy - a*sx) / n;
+        int gain = (int) Math.round(895 * a);
+        int corr = (int) Math.round(-42 + b * 100);
+        sendGainCorr(gain, corr);
     }
     private void exportData() {
         // 开屏热点, 手机连上后扫码: 下载Excel / 上传导入文件
