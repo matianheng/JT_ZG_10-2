@@ -1447,34 +1447,18 @@ public class HomeExactView extends View {
     }
 
     private void drawSectionKey(Canvas c, float cx, float cy, int fg) {
-        // 伸缩臂图标: 斜臂分段, 段数=实际臂节
-        int n = AppData.sectionArm == 1 ? 6 : 5;
-        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        for (int k = 0; k < n; k++) {
-            float t0 = k / (float) n, t1 = (k + 0.82f) / n;
-            p.setStrokeWidth(7f - k * 0.7f);
-            c.drawLine(cx - 18 + 36 * t0, cy + 12 - 24 * t0, cx - 18 + 36 * t1, cy + 12 - 24 * t1, p);
-        }
-        p.setStrokeWidth(3f);
-        c.drawLine(cx - 18, cy + 12, cx - 18, cy + 16, p);
-        c.drawLine(cx - 24, cy + 16, cx - 10, cy + 16, p);
+        // 大数字一眼分清五/六节, 数字下斜臂
+        text(c, AppData.sectionArm == 1 ? "6" : AppData.sectionArm == 2 ? "?" : "5", cx, cy + 2, 30, fg, true, Paint.Align.CENTER);
+        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg); p.setStrokeWidth(4f); p.setStrokeCap(Paint.Cap.ROUND);
+        c.drawLine(cx - 16, cy + 14, cx + 16, cy + 6, p);
     }
     private void drawReevingKey(Canvas c, float cx, float cy, int fg) {
-        c.save(); c.translate(cx - 16, cy - 12); c.scale(32f / 48f, 24f / 36f);
-        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg);
-        p.setStrokeWidth(2.3f); p.setStrokeCap(Paint.Cap.ROUND);
-        c.drawCircle(13, 8, 4, p);
-        c.drawCircle(35, 8, 4, p);
-        path.reset();
-        path.moveTo(9.5f, 11); path.lineTo(9.5f, 25);
-        path.moveTo(16.5f, 11); path.lineTo(16.5f, 25);
-        path.moveTo(31.5f, 11); path.lineTo(31.5f, 25);
-        path.moveTo(38.5f, 11); path.lineTo(38.5f, 25);
-        path.moveTo(6, 27); path.lineTo(42, 27);
-        c.drawPath(path, p);
-        c.drawArc(new android.graphics.RectF(18, 27, 30, 36), 0, 180, false, p);
-        c.restore();
+        // 倍率: 上滑轮 + 多股钢绳 + 下钩
+        p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(fg); p.setStrokeWidth(3f); p.setStrokeCap(Paint.Cap.ROUND);
+        c.drawCircle(cx, cy - 12, 7, p);
+        for (int k = -2; k <= 2; k++) c.drawLine(cx + k * 6, cy - 6, cx + k * 6, cy + 8, p);
+        c.drawLine(cx - 14, cy + 8, cx + 14, cy + 8, p);
+        c.drawArc(new android.graphics.RectF(cx - 6, cy + 8, cx + 6, cy + 18), 0, 180, false, p);
     }
 
     private void drawAlarmBanner(Canvas c, Data d, float mainY) {
