@@ -538,13 +538,11 @@ public class HomeExactView extends View {
         super.onDraw(canvas);
         ensureBitmaps();
         float w = getWidth(), h = getHeight();
-        scale = Math.min(w / 1024f, h / 600f);
-        offX = (w - 1024f * scale) / 2f;
-        offY = (h - 600f * scale) / 2f;
+        scale = w / 1024f;
+        offX = 0f; offY = 0f;
         fillRect(canvas, 0, 0, w, h, 0xFF010409);
         canvas.save();
-        canvas.translate(offX, offY);
-        canvas.scale(scale, scale);
+        canvas.scale(w / 1024f, h / 600f);
         canvas.clipRect(0, 0, 1024, 600);
         hits.clear();
         Data d = readData();
