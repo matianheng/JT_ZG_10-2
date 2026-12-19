@@ -1,5 +1,8 @@
 package com.hndl.ui.activity;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
@@ -184,6 +187,7 @@ public class WifiActivity extends BaseActivity implements View.OnClickListener, 
 
     @Override
     public void initData() {
+        requestWifiScanPermission();
         isWlanStatus = iWifiManager.isOpened();
         if (isWlanStatus) {
             switchWifi.setChecked(true);
@@ -193,6 +197,31 @@ public class WifiActivity extends BaseActivity implements View.OnClickListener, 
         } else {
             switchWifi.setChecked(false);
             llWlanShow.setVisibility(View.GONE);
+        }
+    }
+
+
+    // WiFi扫描结果受定位/附近设备权限保护: 原版靠系统签名自动授权, 普通签名必须运行时申请, 否则扫描列表为空
+    private void requestWifiScanPermission() {
+        java.util.List<String> need = new java.util.ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.NEARBY_WIFI_DEVICES);
+        }
+        if (!need.isEmpty()) {
+            requestPermissions(need.toArray(new String[0]), 1001);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1001 && isWlanStatus) {
+            avi.setVisibility(View.VISIBLE);
+            iWifiManager.scanWifi();
         }
     }
 
