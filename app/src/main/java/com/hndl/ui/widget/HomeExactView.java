@@ -172,6 +172,10 @@ public class HomeExactView extends View {
         d.height = parseNum(tvText(R.id.tv_height), 0);
         d.boomLength = parseNum(tvText(R.id.tv_length), 0);
         d.angle = parseNum(tvText(R.id.tv_angle), 0);
+        ANGLE_MAX = AppData.sectionArm == 1 ? 80f : 75f;
+        ANGLE_MIN = 0f;
+        RADIUS_MAX = (float) (d.boomLength * Math.cos(Math.toRadians(ANGLE_MIN)));
+        RADIUS_MIN = (float) (d.boomLength * Math.cos(Math.toRadians(ANGLE_MAX)));
         d.engineRpm = parseNum(tvText(R.id.tv_engine_speed), 0);
         d.oilPressure = parseNum(tvText(R.id.tv_oil_pressure), 0);
         d.coolantTemp = parseNum(tvText(R.id.tv_cooling_water_temperature), 0);
@@ -197,7 +201,8 @@ public class HomeExactView extends View {
     }
 
     // Vue store 限值默认值（安卓数据层无对应变量，占位）
-    private static final float RADIUS_MAX = 18.0f, RADIUS_MIN = 3.5f, ANGLE_MAX = 75f, ANGLE_MIN = 20f;
+    // 限值按实际臂长计算: 最大幅度=臂长cos(最小角), 最小幅度=臂长cos(最大角)
+    private float RADIUS_MAX = 18f, RADIUS_MIN = 3.5f, ANGLE_MAX = 75f, ANGLE_MIN = 20f;
     // Vue 演示值占位（安卓无数据源）
     private static final float WIND_SPEED = 2.6f, TEMPERATURE = 28.6f, WIND_LEVEL = 0.5f;
     private static final float SECTION2 = 6.24f, CW_SHIFT = 800f;
