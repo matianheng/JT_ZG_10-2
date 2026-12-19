@@ -135,6 +135,42 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     };
 
     private int workArm = 0; //工作臂
+    private volatile long lastHeartbeatMs = 0; // 最近收到708心跳时刻
+    private volatile long lastPdoMs = 0; // 最近收到198/1A8等PDO时刻
+    private TextView tvCanStatus; // CAN链路状态条: 卡在哪一步现场可见
+    private final Handler canInitHandler = new Handler();
+    private int canInitTries = 0;
+    private final Runnable canInitRetry = new Runnable() {
+        @Override public void run() {
+            long now = System.currentTimeMillis();
+            boolean hbOk = now - lastHeartbeatMs < 3000;
+            if (hbOk && workingDataReady) {
+                if (tvCanStatus != null) tvCanStatus.setVisibility(View.GONE);
+                return;
+            }
+            // CAN口重开(openPersistedCanPorts)与滤波下发竞态: 口重开后MCU滤波丢失,
+            // 原流程靠Confirm页等待+点击间隔躲过, 直进首页必须周期重发到心跳+工况都回来
+            AppData.isCanData = true;
+            initCanFilter();
+            byte[] nmt = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+            canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x01, nmt));
+            setCanData_604();
+            canInitTries++;
+            if (tvCanStatus != null) {
+                boolean nativeOk = com.hndl.serialport.SerialPortUtils.nativeAvailable;
+                boolean serialOk = false;
+                try { serialOk = AppData.serialPort.getWorkFlag(); } catch (Exception ignored) { }
+                String stage = !nativeOk ? "原生串口库未加载"
+                        : !serialOk ? "串口未打开(ttyHSL2)"
+                        : !hbOk ? "无心跳708: 查CAN接线/波特率250k/滤波"
+                        : "有心跳, 工况2010未读回";
+                tvCanStatus.setText("CAN未就绪(" + canInitTries + "): " + stage
+                        + " | PDO" + (lastPdoMs == 0 ? "未收到" : "已收到"));
+                tvCanStatus.setVisibility(View.VISIBLE);
+            }
+            if (canInitTries < 60) canInitHandler.postDelayed(this, 2000);
+        }
+    };
     private int hostMagnification = 1; //主臂倍率
 
     @Override
@@ -144,6 +180,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         ImmersionBar.with(this)
                 .hideBar(BarHide.FLAG_HIDE_BAR)
                 .init();
+        AppData.isCanData = true; // 必须在首发前置true, 否则NMT启动帧被门控丢弃
         byte[] data = new byte[]{(byte) 0x01, 0x00, 0x00, 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x00, 0x00};
         canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x01, data));
         // 直进首页: 补原 Splash/Confirm 初始化
@@ -189,6 +226,19 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
             });
         }
         initData();
+        // CAN状态条: 链路未就绪时常显卡在哪一步, 就绪自动隐藏
+        tvCanStatus = new TextView(this);
+        tvCanStatus.setTextSize(16);
+        tvCanStatus.setTextColor(0xFFFFFFFF);
+        tvCanStatus.setBackgroundColor(0xCCB91C1C);
+        tvCanStatus.setPadding(24, 10, 24, 10);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        slp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+        slp.topMargin = 64;
+        tvCanStatus.setLayoutParams(slp);
+        tvCanStatus.setVisibility(View.GONE);
+        ((FrameLayout) findViewById(android.R.id.content).getChildAt(0)).addView(tvCanStatus);
         runCan("224");
         runCan("WorkHours");
         runCan("can");
@@ -323,9 +373,10 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     protected void onStart() {
         super.onStart();
         AppData.isCanData = true; // Splash/低功耗会置false, 回首页必须恢复, 否则收发全被门控丢弃
-        // 直进首页时串口/CAN口可能还没打开完, 滤波下发会被丢; 延迟重发两次保底
-        new Handler().postDelayed(() -> { AppData.isCanData = true; initCanFilter(); }, 600);
-        new Handler().postDelayed(() -> { AppData.isCanData = true; initCanFilter(); }, 2500);
+        workingDataReady = false; // 回首页重读工况, 防用旧工况发送
+        canInitTries = 0;
+        canInitHandler.removeCallbacks(canInitRetry);
+        canInitHandler.postDelayed(canInitRetry, 600);
         AppData.indexVirtual.set(0);
         if (timerDate==null){
             timerDate=new Timer();
@@ -382,6 +433,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     protected void onStop() {
         super.onStop();
+        canInitHandler.removeCallbacks(canInitRetry);
         if (scheduled604 != null) {
             scheduled604.cancel(true);
         }
@@ -605,6 +657,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     public void getCanData_704(byte[] canData) {
         super.getCanData_704(canData);
+        lastHeartbeatMs = System.currentTimeMillis();
         busData = canData[1];
     }
 
@@ -891,6 +944,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     public void getCanData_194(byte[] canData) {
         super.getCanData_194(canData);
+        lastPdoMs = System.currentTimeMillis();
         if (!Arrays.equals(canData, canData_194)) {
             ThreadUtils.runOnUiThread(() -> {
                 canData_194 = canData;
@@ -906,6 +960,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     @Override
     public void getCanData_1A4(byte[] canData) {
         super.getCanData_1A4(canData);
+        lastPdoMs = System.currentTimeMillis();
         if (!Arrays.equals(canData, canData_1A4)) {
             ThreadUtils.runOnUiThread(() -> {
                 canData_1A4 = canData;
@@ -1034,10 +1089,53 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         return ok;
     }
 
+    /** 工况未读回不许切换: 不改本地数据/图标, 只请求读回 */
+    private boolean ensureWorkingReady() {
+        if (workingDataReady) return true;
+        AppData.isCanData = true;
+        setCanData_604();
+        Toast.makeText(this, "工况未读回, 已请求读回, 稍等再点", Toast.LENGTH_SHORT).show();
+        return false;
+    }
+
+    /** 发送失败回滚: 按恢复后的工况字节重刷支腿/钩/倍率图标文字 */
+    private void rollbackWorking(byte b4, byte b5, int oldWorkArm, int oldHostMag) {
+        mModifyWorkingCanData[4] = b4;
+        mModifyWorkingCanData[5] = b5;
+        workArm = oldWorkArm;
+        hostMagnification = oldHostMag;
+        canState = 0;
+        int mag = (b4 >> 3) & 0x1F;
+        tvMagnification.setText(mag + "");
+        int leg = b5 & 0x03;
+        tvLegState.setText(getString(leg == 1 ? R.string.half_extension : R.string.full_extension));
+        ivLegState.setImageResource(leg == 1 ? R.drawable.half_state_icon : R.drawable.full_state_icon);
+        int arm = b4 & 0x07;
+        if (arm == 0) {
+            llJib.setVisibility(View.GONE);
+            tvWorkArm.setText(getString(R.string.big_hook));
+            ivWorkArm.setImageResource(R.drawable.big_hook_icon);
+            ivBlueWorkArm.setImageResource(R.drawable.big_hook_blue_icon);
+        } else if (arm == 1) {
+            llJib.setVisibility(View.GONE);
+            tvWorkArm.setText(getString(R.string.small_hook));
+            ivWorkArm.setImageResource(R.drawable.small_hook_icon);
+            ivBlueWorkArm.setImageResource(R.drawable.small_hook_blue_icon);
+        } else {
+            llJib.setVisibility(View.VISIBLE);
+            int ang = (b5 >> 6) & 0x03;
+            tvJibAngle.setText(ang == 0 ? "0" : ang == 1 ? "15" : "30");
+            tvWorkArm.setText(ang == 0 ? "0°" : ang == 1 ? "15°" : "30°");
+        }
+    }
+
     @Override
     public void onClick(View view) {
         switch (view.getId()) {
             case R.id.ll_leg_state: {
+                if (!ensureWorkingReady()) break;
+                byte legB4 = mModifyWorkingCanData[4], legB5 = mModifyWorkingCanData[5];
+                int legOldArm = workArm, legOldHost = hostMagnification;
                 if (mModifyWorkingCanData != null) {
                     int legState = mModifyWorkingCanData[5] & 0x03;
                     int state = (mModifyWorkingCanData[5] >> 2) & 0x3F;
@@ -1052,7 +1150,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                     }
                     mModifyWorkingCanData[5] = (byte) (legState | (byte) (state << 2));
                     canState = 1;
-                    sendWorkingData();
+                    if (!sendWorkingData()) rollbackWorking(legB4, legB5, legOldArm, legOldHost);
                     break;
                 }
             }
@@ -1091,6 +1189,9 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                 break;
             }
             case R.id.ll_magnification: {
+                if (!ensureWorkingReady()) break;
+                byte magB4 = mModifyWorkingCanData[4], magB5 = mModifyWorkingCanData[5];
+                int magOldArm = workArm, magOldHost = hostMagnification;
                 if (workArm == 0) {
                     workArm = mModifyWorkingCanData[4] & 0x07;
                     int magnification = (mModifyWorkingCanData[4] >> 3) & 0x1F;
@@ -1105,11 +1206,14 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                     //}
                     tvMagnification.setText(magnification + "");
                     canState = 1;
-                    sendWorkingData();
+                    if (!sendWorkingData()) rollbackWorking(magB4, magB5, magOldArm, magOldHost);
                 }
                 break;
             }
             case R.id.ll_work_arm: {
+                if (!ensureWorkingReady()) break;
+                byte armB4 = mModifyWorkingCanData[4], armB5 = mModifyWorkingCanData[5];
+                int armOldArm = workArm, armOldHost = hostMagnification;
                 if (mModifyWorkingCanData != null) {
                     workArm = mModifyWorkingCanData[4] & 0x07;
                     int magnification = (mModifyWorkingCanData[4] >> 3) & 0x1F;
@@ -1161,7 +1265,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                     mModifyWorkingCanData[4] = (byte) (workArm | (byte) (magnification << 3));
                     mModifyWorkingCanData[5] = (byte) (angleState | (byte) (armAngle << 6));
                     canState = 1;
-                    sendWorkingData();
+                    if (!sendWorkingData()) rollbackWorking(armB4, armB5, armOldArm, armOldHost);
                 }
                 break;
             }

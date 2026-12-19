@@ -1505,9 +1505,9 @@ public class HomeExactView extends View {
         float viewX = sideX + 10, viewY = bodyY + 2 + 28;
         float viewW = sideW - 20, viewH = bodyH - 2 - 8 - 6 - 24 - 28;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                Math.round(viewW * scale), Math.round(viewH * scale));
+                Math.round(viewW * scale), Math.round(viewH * scaleY));
         lp.leftMargin = Math.round(offX + viewX * scale);
-        lp.topMargin = Math.round(offY + viewY * scale);
+        lp.topMargin = Math.round(offY + viewY * scaleY);
         camContainer.setLayoutParams(lp);
         if (camContainer.getVisibility() != View.VISIBLE) camContainer.setVisibility(View.VISIBLE);
     }
