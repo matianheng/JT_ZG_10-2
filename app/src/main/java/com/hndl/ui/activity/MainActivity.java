@@ -166,6 +166,11 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
                 android.widget.Toast.makeText(MainActivity.this, "已切换原厂页面, 重启恢复新首页", android.widget.Toast.LENGTH_SHORT).show();
                 setContentView(R.layout.main_layout);
                 initView(); initData();
+                View voice = findViewById(R.id.ll_voice);
+                if (voice != null) voice.setOnLongClickListener(vv -> {
+                    new Handler().postDelayed(() -> recreate(), 3000);
+                    return true;
+                });
             };
             homeExactView.setOnTouchListener((v, e) -> {
                 boolean inLogo = e.getX() < 260 && e.getY() < 120;
