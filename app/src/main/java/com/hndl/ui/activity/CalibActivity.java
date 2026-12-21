@@ -456,7 +456,7 @@ public class CalibActivity extends BaseActivity {
         refresh();
         final Handler live = new Handler();
         live.post(new Runnable() { @Override public void run() {
-            tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔"+liveP1+"MPa P2小腔"+liveP2+"MPa\n实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
+            tvHead.setText("实时 臂长"+liveLen+"m 角度"+liveAng+"° P1大腔AD"+liveP1+" P2小腔AD"+liveP2+"\n实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 幅度"+AppData.amplitudeValue+"m 高度"+AppData.heightValue+"m 臂节"+(AppData.sectionArm==1?"六节":"五节"));
             if (cur < ROWS.length && !isDeleted(cur)) {
                 rowCells[cur][5].setText(liveLen); rowCells[cur][6].setText(liveAng);
                 rowCells[cur][7].setText(liveP1); rowCells[cur][8].setText(liveP2);
