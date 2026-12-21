@@ -799,6 +799,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         super.onResume();
         getWindow().getDecorView().post(() -> applyTheme(getWindow().getDecorView()));
         getWindow().getDecorView().postDelayed(() -> applyTheme(getWindow().getDecorView()), 600);
+        getWindow().getDecorView().postDelayed(() -> applyTheme(getWindow().getDecorView()), 2000);
     }
 
     // 初始化控件
