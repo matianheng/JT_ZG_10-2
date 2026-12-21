@@ -338,7 +338,7 @@ public class CalibActivity extends BaseActivity {
         String[] tabNames = {"第一次标定","第二次标定","第三次标定"};
         for (int t=1;t<=3;t++) { final int tt=t; Button tb=new Button(this); tb.setText(tabNames[t-1]+(t==stage?" ●":""));
             tb.setOnClickListener(v->{ if(tt>1 && !sp.getBoolean("s"+(tt-1)+"_fit_use",false)){ tvCount.setText("先完成第"+(tt-1)+"次融合,才能进第"+tt+"次"); return; }
-                stage=tt; sp.edit().putInt("stage",stage).apply(); recreate(); });
+                if(tt==stage) return; stage=tt; sp.edit().putInt("stage",stage).apply(); recreate(); });
             tabRow.addView(tb); }
         rowsBox.addView(tabRow);
         LinearLayout ioRow = new LinearLayout(this); ioRow.setOrientation(LinearLayout.HORIZONTAL);
