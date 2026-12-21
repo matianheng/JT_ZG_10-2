@@ -210,6 +210,7 @@ public class ArmStateSelectionActivity extends BaseActivity implements View.OnCl
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN: {
+                        if (AppData.sectionArm == 0) { ToastUtils.showShort("已是五节模式"); return true; }
                         if (proximitySwitch == 1 && twoArmLength <= 0.3 && canState != 3) {
                             tvFiveSectionArm.setBackgroundResource(R.drawable.blue_bg_circle);
                             buttomType = 5;
@@ -243,6 +244,7 @@ public class ArmStateSelectionActivity extends BaseActivity implements View.OnCl
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN: {
+                        if (AppData.sectionArm == 1) { ToastUtils.showShort("已是六节模式"); return true; }
                         if (proximitySwitch == 1 && twoArmLength <= 0.3 && canState != 3) {
                             tvSixSectionArm.setBackgroundResource(R.drawable.blue_bg_circle);
                             buttomType = 6;
