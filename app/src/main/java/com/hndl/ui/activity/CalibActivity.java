@@ -335,7 +335,7 @@ public class CalibActivity extends BaseActivity {
         ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
         // 表头滚到顶部吸顶
         Button btnFit = new Button(this);
-        btnFit.setText(sp.getBoolean("fit_use", false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用(点击启用)");
+        btnFit.setText(sp.getBoolean("fit_use", false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用" + sp.getString("fit_reason", "") + "(点击启用)");
         btnFit.setOnClickListener(v -> {
             boolean use = !sp.getBoolean("fit_use", false);
             sp.edit().putBoolean("fit_use", use).apply();
@@ -468,12 +468,12 @@ public class CalibActivity extends BaseActivity {
             double y = Double.parseDouble(sp.getString("weight_"+i, ROWS[i][3]+"")) + 0.2;
             sx+=x; sy+=y; sxx+=x*x; sxy+=x*y; n++;
         }
-        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); sp.edit().putBoolean("fit_use", false).apply(); return; }
+        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); sp.edit().putBoolean("fit_use", false).putString("fit_reason", ": 采集点太少(" + n + "),至少3点").apply(); return; }
         double denom = n*sxx - sx*sx;
-        if (denom < 1.0) { tvCount.setText("吊重跨度太小, 采不同重量再融合"); sp.edit().putBoolean("fit_use", false).apply(); return; }
+        if (denom < 1.0) { tvCount.setText("吊重跨度太小, 采不同重量再融合"); sp.edit().putBoolean("fit_use", false).putString("fit_reason", ": 吊重跨度太小,采不同重量").apply(); return; }
         double a = (n*sxy - sx*sy) / denom;
         double b = (sy - a*sx) / n;
-        if (a < 0.7 || a > 1.3 || Math.abs(b) > 1.0) { tvCount.setText("拟合超出安全范围 a=" + a + " b=" + b + ", 已拒绝"); sp.edit().putBoolean("fit_use", false).apply(); return; }
+        if (a < 0.7 || a > 1.3 || Math.abs(b) > 1.0) { tvCount.setText("拟合超出安全范围 a=" + a + " b=" + b + ", 已拒绝"); sp.edit().putBoolean("fit_use", false).putString("fit_reason", ": 拟合超安全范围 a=" + a + " b=" + b).apply(); return; }
         int gain = (int) Math.round(895 * a);
         int corr = (int) Math.round(-42 * a + b * 100);
         sendGainCorr(gain, corr);
