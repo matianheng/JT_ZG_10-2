@@ -25,7 +25,7 @@ public class CalibActivity extends BaseActivity {
     @Override public void getCanData_1B4(byte[] d){ liveP1=(getInteger(d[0])+(getInteger(d[1])<<8))+""; liveP2=(getInteger(d[4])+(getInteger(d[5])<<8))+""; }
     @Override public void getCanData_294(byte[] d){ liveMw=MyUtils.getOneDecimal(MyUtils.get16Data(d[0],d[1])*0.01)+""; liveAw=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; livePct=MyUtils.getOneDecimal((getInteger(d[4])+(getInteger(d[5])<<8))*0.01)+""; }
     // {臂节,臂长m,角度,砝码t} 五节100行+六节58行
-    static final float[][] ROWS = {
+    static float[][] ROWS = {
 {5,8.8f,40,0.5f},
 {5,8.8f,50,0.5f},
 {5,8.8f,60,0.5f},
@@ -190,7 +190,7 @@ public class CalibActivity extends BaseActivity {
     private TextView tvHead;
     private TextView tvCount;
     private EditText etMeasAmp;
-    private final TextView[][] rowCells = new TextView[ROWS.length][11];
+    private final TextView[][] rowCells = new TextView[600][11];
     private LinearLayout headerInScroll;
     private LinearLayout stickyHeader;
     // 列宽权重: 表头与每行共用同一套, 保证上下对齐
@@ -221,10 +221,10 @@ public class CalibActivity extends BaseActivity {
         while (j < saved.length() && "0123456789.-".indexOf(saved.charAt(j)) >= 0) sb.append(saved.charAt(j++));
         return sb.toString();
     }
-    private final Button[] rowBtn = new Button[ROWS.length];
-    private final LinearLayout[] rowLayout = new LinearLayout[ROWS.length];
-    private final EditText[] rowMeas = new EditText[ROWS.length];
-    private final EditText[] rowWeight = new EditText[ROWS.length];
+    private final Button[] rowBtn = new Button[600];
+    private final LinearLayout[] rowLayout = new LinearLayout[600];
+    private final EditText[] rowMeas = new EditText[600];
+    private final EditText[] rowWeight = new EditText[600];
     private int cur = 0;
     private android.net.wifi.WifiManager.LocalOnlyHotspotReservation hotspotRes;
     private java.net.ServerSocket calibServer;
@@ -286,6 +286,11 @@ public class CalibActivity extends BaseActivity {
                     else if (v instanceof Boolean) e.putBoolean("s1_"+k,(Boolean)v);
                 } }
             e.putBoolean("migrated_s1", true).apply(); }
+        String perf = sp.getString("perf_rows", "");
+        if (!perf.isEmpty()) { java.util.ArrayList<float[]> rl = new java.util.ArrayList<>();
+            for (String ln : perf.split("\n")) { String[] f = ln.split(",");
+                if (f.length == 4) try { rl.add(new float[]{Float.parseFloat(f[0]),Float.parseFloat(f[1]),Float.parseFloat(f[2]),Float.parseFloat(f[3])}); } catch (Exception ignored) {} }
+            if (!rl.isEmpty() && rl.size() <= 600) ROWS = rl.toArray(new float[0][]); }
         stage = sp.getInt("stage", 1); cur = sp.getInt(pk("cur_row"), 0);
         if (cur < ROWS.length && isDeleted(cur)) cur = nextAlive(cur);
         LinearLayout root = new LinearLayout(this);
@@ -349,7 +354,10 @@ public class CalibActivity extends BaseActivity {
             android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
             it.setType("*/*"); startActivityForResult(it, 77);
         });
-        ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
+        Button btnPerf = new Button(this); btnPerf.setText("上传性能表Excel生成标定列表");
+        btnPerf.setOnClickListener(v -> { android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+            it.setType("*/*"); startActivityForResult(it, 78); });
+        ioRow.addView(btnExport); ioRow.addView(btnImport); ioRow.addView(btnPerf); rowsBox.addView(ioRow);
         // 表头滚到顶部吸顶
         Button btnFit = new Button(this);
         btnFit.setText(sp.getBoolean(pk("fit_use"), false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用" + sp.getString(pk("fit_reason"), "") + "(点击启用)");
@@ -796,9 +804,87 @@ public class CalibActivity extends BaseActivity {
         runOnUiThread(() -> { refresh(); tvCount.setText("热点导入完成 " + c + " 行"); });
         return cnt;
     }
+    // 性能表Excel上传: 解析第一张表(幅度行 x 臂长列=额定kg), 生成标定列表
+    // 角度10度一档, 够不到降5度, 差不满5度不加(安全)
+    private void importPerf(android.net.Uri uri) {
+        new Thread(() -> {
+            try {
+                java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(getContentResolver().openInputStream(uri));
+                String sheet = null; java.util.zip.ZipEntry e;
+                while ((e = zis.getNextEntry()) != null) {
+                    if (e.getName().equals("xl/worksheets/sheet1.xml")) {
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192]; int n;
+                        while ((n = zis.read(buf)) > 0) bos.write(buf, 0, n);
+                        sheet = bos.toString("UTF-8"); break;
+                    }
+                }
+                if (sheet == null) throw new Exception("不是xlsx性能表");
+                java.util.TreeMap<Integer, java.util.TreeMap<Integer, Double>> grid = new java.util.TreeMap<>();
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("<c r=\"([A-Z]+)(\\d+)\"[^>]*>(?:<v>([\\-0-9.]+)</v>)?").matcher(sheet);
+                while (m.find()) {
+                    if (m.group(3) == null) continue;
+                    int col = 0; for (char ch : m.group(1).toCharArray()) col = col * 26 + (ch - 'A' + 1);
+                    int row = Integer.parseInt(m.group(2));
+                    if (!grid.containsKey(row)) grid.put(row, new java.util.TreeMap<>());
+                    grid.get(row).put(col, Double.parseDouble(m.group(3)));
+                }
+                // 找臂长表头行: 多个5~60的递增数
+                int headRow = -1; java.util.ArrayList<Double> booms = new java.util.ArrayList<>();
+                java.util.ArrayList<Integer> boomCols = new java.util.ArrayList<>();
+                for (java.util.Map.Entry<Integer, java.util.TreeMap<Integer, Double>> en : grid.entrySet()) {
+                    java.util.ArrayList<Double> vals = new java.util.ArrayList<>();
+                    java.util.ArrayList<Integer> cols = new java.util.ArrayList<>();
+                    double prev = 0;
+                    for (java.util.Map.Entry<Integer, Double> c : en.getValue().entrySet()) {
+                        if (c.getKey() > 8) break;
+                        if (c.getValue() >= 5 && c.getValue() <= 60 && c.getValue() > prev) { vals.add(c.getValue()); cols.add(c.getKey()); prev = c.getValue(); }
+                    }
+                    if (vals.size() >= 3) { headRow = en.getKey(); booms = vals; boomCols = cols; break; }
+                }
+                if (headRow < 0) throw new Exception("没找到臂长表头");
+                int sec = booms.size() >= 6 ? 6 : 5;
+                StringBuilder sb = new StringBuilder(); int cnt = 0;
+                double[] loads = {0.5, 1, 3, 5};
+                for (int bi = 0; bi < booms.size(); bi++) {
+                    double L = booms.get(bi); int col = boomCols.get(bi);
+                    // 该臂长下幅度->额定kg
+                    java.util.TreeMap<Double, Double> rated = new java.util.TreeMap<>();
+                    for (java.util.Map.Entry<Integer, java.util.TreeMap<Integer, Double>> en : grid.entrySet()) {
+                        if (en.getKey() <= headRow) continue;
+                        Double amp = en.getValue().get(1); Double kg = en.getValue().get(col);
+                        if (amp != null && kg != null && amp > 0 && amp < 60 && kg > 0) rated.put(amp, kg / 1000.0);
+                    }
+                    if (rated.isEmpty()) continue;
+                    double maxAng = Math.toDegrees(Math.acos(Math.min(1, rated.firstKey() / L)));
+                    double minAng = Math.toDegrees(Math.acos(Math.min(1, rated.lastKey() / L)));
+                    for (double load : loads) {
+                        double last = -100;
+                        for (int ang = 20; ang <= 80; ang += 10) {
+                            int use = -1;
+                            if (ang <= maxAng && ang >= minAng) use = ang;
+                            else if (ang - 5 > last && ang - 5 <= maxAng && ang - 5 >= minAng) use = ang - 5;
+                            if (use < 0 || use - last < 5) continue;
+                            double amp = L * Math.cos(Math.toRadians(use));
+                            Double r = rated.floorEntry(amp + 0.01) == null ? null : rated.floorEntry(amp + 0.01).getValue();
+                            if (r == null || load > r) continue;
+                            sb.append(sec).append(",").append(L).append(",").append(use).append(",").append(load).append("\n");
+                            cnt++; last = use;
+                        }
+                    }
+                }
+                if (cnt == 0) throw new Exception("生成0行, 检查性能表格式");
+                sp.edit().putString("perf_rows", sb.toString()).apply();
+                final int c = cnt;
+                runOnUiThread(() -> { tvCount.setText("性能表生成标定列表 " + c + " 行, 重进本页生效"); recreate(); });
+            } catch (Exception ex) { runOnUiThread(() -> tvCount.setText("性能表导入失败: " + ex.getMessage())); }
+        }).start();
+    }
     @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != 77 || res != RESULT_OK || data == null) return;
+        if (res != RESULT_OK || data == null) return;
+        if (req == 78) { importPerf(data.getData()); return; }
+        if (req != 77) return;
         new Thread(() -> {
             try {
                 java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(
