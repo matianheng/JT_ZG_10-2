@@ -357,7 +357,10 @@ public class CalibActivity extends BaseActivity {
         Button btnPerf = new Button(this); btnPerf.setText("上传性能表Excel生成标定列表");
         btnPerf.setOnClickListener(v -> { android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
             it.setType("*/*"); startActivityForResult(it, 78); });
-        ioRow.addView(btnExport); ioRow.addView(btnImport); ioRow.addView(btnPerf); rowsBox.addView(ioRow);
+        ioRow.addView(btnExport); ioRow.addView(btnImport); ioRow.addView(btnPerf);
+        Button btnDef = new Button(this); btnDef.setText("恢复默认158行");
+        btnDef.setOnClickListener(v -> { sp.edit().remove("perf_rows").apply(); recreate(); });
+        ioRow.addView(btnDef); rowsBox.addView(ioRow);
         // 表头滚到顶部吸顶
         Button btnFit = new Button(this);
         btnFit.setText(sp.getBoolean(pk("fit_use"), false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用" + sp.getString(pk("fit_reason"), "") + "(点击启用)");
@@ -865,7 +868,8 @@ public class CalibActivity extends BaseActivity {
                 if (heads.isEmpty()) throw new Exception("没找到臂长表头");
                 StringBuilder sb = new StringBuilder(); int cnt = 0;
                 double[] loads = {0.5, 1, 3, 5};
-                for (int blk = 0; blk < heads.size(); blk++) {
+                int useBlk = heads.size() - 1;
+                for (int blk = 0; blk < heads.size(); blk++) { if (blk != useBlk && heads.size() > 1) continue;
                     int headRow = heads.get(blk);
                     int endRow = blk + 1 < heads.size() ? heads.get(blk + 1) - 3 : Integer.MAX_VALUE;
                     String title = "";
