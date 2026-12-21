@@ -810,16 +810,23 @@ public class CalibActivity extends BaseActivity {
         new Thread(() -> {
             try {
                 java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(getContentResolver().openInputStream(uri));
-                String sheet = null; java.util.zip.ZipEntry e;
+                String sheet = null; String shared = ""; java.util.zip.ZipEntry e;
                 while ((e = zis.getNextEntry()) != null) {
-                    if (e.getName().equals("xl/worksheets/sheet1.xml")) {
+                    if (e.getName().equals("xl/sharedStrings.xml") || e.getName().equals("xl/worksheets/sheet1.xml")) {
                         java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                         byte[] buf = new byte[8192]; int n;
                         while ((n = zis.read(buf)) > 0) bos.write(buf, 0, n);
-                        sheet = bos.toString("UTF-8"); break;
+                        if (e.getName().contains("sharedStrings")) shared = bos.toString("UTF-8"); else sheet = bos.toString("UTF-8");
                     }
                 }
                 if (sheet == null) throw new Exception("不是xlsx性能表");
+                java.util.ArrayList<String> strs = new java.util.ArrayList<>();
+                java.util.regex.Matcher sm = java.util.regex.Pattern.compile("<si>(.*?)</si>", java.util.regex.Pattern.DOTALL).matcher(shared);
+                while (sm.find()) strs.add(sm.group(1).replaceAll("<[^>]+>", ""));
+                java.util.TreeMap<Integer,String> titles = new java.util.TreeMap<>();
+                java.util.regex.Matcher tm = java.util.regex.Pattern.compile("<c r=\"A(\d+)\"[^>]*t=\"s\"[^>]*><v>(\d+)</v>").matcher(sheet);
+                while (tm.find()) { int ix = Integer.parseInt(tm.group(2));
+                    if (ix < strs.size() && strs.get(ix).contains("性能表")) titles.put(Integer.parseInt(tm.group(1)), strs.get(ix)); }
                 java.util.TreeMap<Integer, java.util.TreeMap<Integer, Double>> grid = new java.util.TreeMap<>();
                 java.util.regex.Matcher m = java.util.regex.Pattern.compile("<c r=\"([A-Z]+)(\\d+)\"[^>]*>(?:<v>([\\-0-9.]+)</v>)?").matcher(sheet);
                 while (m.find()) {
@@ -829,9 +836,10 @@ public class CalibActivity extends BaseActivity {
                     if (!grid.containsKey(row)) grid.put(row, new java.util.TreeMap<>());
                     grid.get(row).put(col, Double.parseDouble(m.group(3)));
                 }
-                // 找臂长表头行: 多个5~60的递增数
-                int headRow = -1; java.util.ArrayList<Double> booms = new java.util.ArrayList<>();
-                java.util.ArrayList<Integer> boomCols = new java.util.ArrayList<>();
+                // 按块解析: 每个臂长表头行是一个块, 只读本块行, 角度用仰角组(Q列起)
+                java.util.ArrayList<Integer> heads = new java.util.ArrayList<>();
+                java.util.ArrayList<java.util.ArrayList<Double>> headBooms = new java.util.ArrayList<>();
+                java.util.ArrayList<java.util.ArrayList<Integer>> headCols = new java.util.ArrayList<>();
                 for (java.util.Map.Entry<Integer, java.util.TreeMap<Integer, Double>> en : grid.entrySet()) {
                     java.util.ArrayList<Double> vals = new java.util.ArrayList<>();
                     java.util.ArrayList<Integer> cols = new java.util.ArrayList<>();
@@ -840,36 +848,52 @@ public class CalibActivity extends BaseActivity {
                         if (c.getKey() > 8) break;
                         if (c.getValue() >= 5 && c.getValue() <= 60 && c.getValue() > prev) { vals.add(c.getValue()); cols.add(c.getKey()); prev = c.getValue(); }
                     }
-                    if (vals.size() >= 3) { headRow = en.getKey(); booms = vals; boomCols = cols; break; }
+                    if (vals.size() >= 3) { heads.add(en.getKey()); headBooms.add(vals); headCols.add(cols); }
                 }
-                if (headRow < 0) throw new Exception("没找到臂长表头");
-                int sec = booms.size() >= 6 ? 6 : 5;
+                if (heads.isEmpty()) throw new Exception("没找到臂长表头");
                 StringBuilder sb = new StringBuilder(); int cnt = 0;
                 double[] loads = {0.5, 1, 3, 5};
-                for (int bi = 0; bi < booms.size(); bi++) {
-                    double L = booms.get(bi); int col = boomCols.get(bi);
-                    // 该臂长下幅度->额定kg
-                    java.util.TreeMap<Double, Double> rated = new java.util.TreeMap<>();
-                    for (java.util.Map.Entry<Integer, java.util.TreeMap<Integer, Double>> en : grid.entrySet()) {
-                        if (en.getKey() <= headRow) continue;
-                        Double amp = en.getValue().get(1); Double kg = en.getValue().get(col);
-                        if (amp != null && kg != null && amp > 0 && amp < 60 && kg > 0) rated.put(amp, kg / 1000.0);
-                    }
-                    if (rated.isEmpty()) continue;
-                    double maxAng = Math.toDegrees(Math.acos(Math.min(1, rated.firstKey() / L)));
-                    double minAng = Math.toDegrees(Math.acos(Math.min(1, rated.lastKey() / L)));
-                    for (double load : loads) {
-                        double last = -100;
-                        for (int ang = 20; ang <= 80; ang += 10) {
-                            int use = -1;
-                            if (ang <= maxAng && ang >= minAng) use = ang;
-                            else if (ang - 5 > last && ang - 5 <= maxAng && ang - 5 >= minAng) use = ang - 5;
-                            if (use < 0 || use - last < 5) continue;
-                            double amp = L * Math.cos(Math.toRadians(use));
-                            Double r = rated.floorEntry(amp + 0.01) == null ? null : rated.floorEntry(amp + 0.01).getValue();
-                            if (r == null || load > r) continue;
-                            sb.append(sec).append(",").append(L).append(",").append(use).append(",").append(load).append("\n");
-                            cnt++; last = use;
+                for (int blk = 0; blk < heads.size(); blk++) {
+                    int headRow = heads.get(blk);
+                    int endRow = blk + 1 < heads.size() ? heads.get(blk + 1) - 3 : Integer.MAX_VALUE;
+                    String title = "";
+                    for (java.util.Map.Entry<Integer,String> t : titles.entrySet()) if (t.getKey() < headRow) title = t.getValue();
+                    int sec = title.contains("六臂") || title.contains("H6") && title.contains("六") ? 6 : 5;
+                    java.util.ArrayList<Double> booms = headBooms.get(blk);
+                    java.util.ArrayList<Integer> boomCols = headCols.get(blk);
+                    for (int bi = 0; bi < booms.size(); bi++) {
+                        double L = booms.get(bi); int col = boomCols.get(bi);
+                        java.util.TreeMap<Double, Double> rated = new java.util.TreeMap<>();
+                        java.util.TreeMap<Double, Double> angs = new java.util.TreeMap<>();
+                        for (java.util.Map.Entry<Integer, java.util.TreeMap<Integer, Double>> en : grid.entrySet()) {
+                            if (en.getKey() <= headRow || en.getKey() >= endRow) continue;
+                            Double amp = en.getValue().get(1); Double kg = en.getValue().get(col);
+                            Double ang = en.getValue().get(16 + col);
+                            if (amp != null && amp > 0 && amp < 60) {
+                                if (kg != null && kg > 0) rated.put(amp, kg / 1000.0);
+                                if (ang != null && ang > 0 && ang < 90) angs.put(amp, ang);
+                            }
+                        }
+                        if (rated.isEmpty() || angs.isEmpty()) continue;
+                        double maxAng = 0, minAng = 90;
+                        for (double a : angs.values()) { maxAng = Math.max(maxAng, a); minAng = Math.min(minAng, a); }
+                        for (double load : loads) {
+                            double last = -100;
+                            for (int ang = 20; ang <= 80; ang += 10) {
+                                int use = -1;
+                                if (ang <= maxAng && ang >= minAng) use = ang;
+                                else if (ang - 5 > last && ang - 5 <= maxAng && ang - 5 >= minAng) use = ang - 5;
+                                if (use < 0 || use - last < 5) continue;
+                                // 由仰角组反查幅度, 额定取保守侧(大一档幅度)
+                                double amp = -1;
+                                for (java.util.Map.Entry<Double,Double> ae : angs.entrySet())
+                                    if (ae.getValue() >= use) amp = ae.getKey();
+                                if (amp < 0) continue;
+                                java.util.Map.Entry<Double,Double> ce = rated.ceilingEntry(amp - 0.01);
+                                if (ce == null || load + 0.2 > ce.getValue()) continue;
+                                sb.append(sec).append(",").append(L).append(",").append(use).append(",").append(load).append("\n");
+                                cnt++; last = use;
+                            }
                         }
                     }
                 }
