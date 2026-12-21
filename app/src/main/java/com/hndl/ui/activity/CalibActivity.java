@@ -233,14 +233,14 @@ public class CalibActivity extends BaseActivity {
     // 删除栈: 逗号分隔的行号(0起), 持久化; 已删行=栈中行, 数据保留不擦, 恢复即弹出
     private java.util.ArrayList<Integer> delStack() {
         java.util.ArrayList<Integer> out = new java.util.ArrayList<>();
-        String v = sp.getString("del_stack", "");
+        String v = sp.getString(pk("del_stack"), "");
         if (!v.isEmpty()) for (String t : v.split(",")) try { out.add(Integer.parseInt(t.trim())); } catch (Exception ignored) {}
         return out;
     }
     private void saveDelStack(java.util.ArrayList<Integer> st) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < st.size(); i++) { if (i > 0) sb.append(","); sb.append(st.get(i)); }
-        sp.edit().putString("del_stack", sb.toString()).apply();
+        sp.edit().putString(pk("del_stack"), sb.toString()).apply();
     }
     private boolean isDeleted(int idx) { return delStack().contains(idx); }
     private int nextAlive(int from) {
@@ -277,6 +277,15 @@ public class CalibActivity extends BaseActivity {
         super.onCreate(b);
         sp = getSharedPreferences("calib", MODE_PRIVATE);
         if (sp.getInt("fmt", 0) != 2) { sp.edit().clear().putInt("fmt", 2).apply(); }
+        if (!sp.getBoolean("migrated_s1", false)) { SharedPreferences.Editor e = sp.edit();
+            for (String k : new java.util.ArrayList<>(sp.getAll().keySet())) {
+                if ((k.startsWith("row_")||k.startsWith("weight_")||k.startsWith("meas_")||k.equals("cur_row")||k.equals("fit_use")||k.equals("fit_reason")||k.equals("del_stack")) && !sp.contains("s1_"+k)) {
+                    Object v = sp.getAll().get(k);
+                    if (v instanceof String) e.putString("s1_"+k,(String)v);
+                    else if (v instanceof Integer) e.putInt("s1_"+k,(Integer)v);
+                    else if (v instanceof Boolean) e.putBoolean("s1_"+k,(Boolean)v);
+                } }
+            e.putBoolean("migrated_s1", true).apply(); }
         stage = sp.getInt("stage", 1); cur = sp.getInt(pk("cur_row"), 0);
         if (cur < ROWS.length && isDeleted(cur)) cur = nextAlive(cur);
         LinearLayout root = new LinearLayout(this);
@@ -348,7 +357,12 @@ public class CalibActivity extends BaseActivity {
             boolean use = !sp.getBoolean(pk("fit_use"), false);
             sp.edit().putBoolean(pk("fit_use"), use).apply();
             btnFit.setText(use ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用(点击启用)");
-            if (use) fitAndSend(); else sendGainCorr(895, -42);
+            if (use) fitAndSend(); else {
+                for (int t = stage; t <= 3; t++) sp.edit().putBoolean("s"+t+"_fit_use", false).apply();
+                int g0 = stage == 1 ? 895 : sp.getInt("s"+(stage-1)+"_fit_gain", 895);
+                int c0 = stage == 1 ? -42 : sp.getInt("s"+(stage-1)+"_fit_corr", -42);
+                sendGainCorr(g0, c0);
+            }
         });
         rowsBox.addView(btnFit);
         headerInScroll = makeHeader();
@@ -482,8 +496,11 @@ public class CalibActivity extends BaseActivity {
         double a = (n*sxy - sx*sy) / denom;
         double b = (sy - a*sx) / n;
         if (a < 0.7 || a > 1.3 || Math.abs(b) > 1.0) { tvCount.setText("拟合超出安全范围 a=" + a + " b=" + b + ", 已拒绝"); sp.edit().putBoolean(pk("fit_use"), false).putString(pk("fit_reason"), ": 拟合超安全范围 a=" + a + " b=" + b).apply(); return; }
-        int gain = (int) Math.round(895 * a);
-        int corr = (int) Math.round(-42 * a + b * 100);
+        int gain0 = stage == 1 ? 895 : sp.getInt("s" + (stage-1) + "_fit_gain", 895);
+        int corr0 = stage == 1 ? -42 : sp.getInt("s" + (stage-1) + "_fit_corr", -42);
+        int gain = (int) Math.round(gain0 * a);
+        int corr = (int) Math.round(corr0 * a + b * 100);
+        sp.edit().putInt(pk("fit_gain"), gain).putInt(pk("fit_corr"), corr).apply();
         sendGainCorr(gain, corr);
     }
     // 热点导入/导出: 用系统正规 LocalOnlyHotspot 接口(旧反射 setWifiApEnabled 在安卓10+被禁, 必失败)
