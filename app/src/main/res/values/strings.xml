@@ -337,4 +337,5 @@
     <string name="micro_motion_valve">微动阀</string>
     <string name="CAN1_baud_rate">CAN1波特率</string>
     <string name="CAN2_baud_rate">CAN2波特率</string>
+    <string name="browser_name">浏览器</string>
 </resources>
