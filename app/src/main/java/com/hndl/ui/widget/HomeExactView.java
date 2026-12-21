@@ -743,11 +743,11 @@ public class HomeExactView extends View {
         textHalo(c, "后移", cwX, cwY + 132 * s, 36 * s, tLab, true, Paint.Align.LEFT, halo, 5 * s);
         textHalo(c, "--", cwX + 120 * s, cwY + 136 * s, 72 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
         textHalo(c, "mm", cwX + 276 * s, cwY + 136 * s, 45 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
-        p.setStyle(Paint.Style.FILL); p.setShader(null); p.setColor(0xFF22C55E);
+        p.setStyle(Paint.Style.FILL); p.setShader(null); p.setColor(0xFF94A3B8);
         c.drawCircle(cwX + 14 * s, cwY + 180 * s, 13 * s, p);
         p.setStyle(Paint.Style.STROKE); p.setColor(0xFF16A34A); p.setStrokeWidth(3 * s);
         c.drawCircle(cwX + 14 * s, cwY + 180 * s, 13 * s, p);
-        textHalo(c, "后移开", cwX + 40 * s, cwY + 193 * s, 36 * s, dark ? 0xFF4ADE80 : 0xFF16A34A, true, Paint.Align.LEFT, halo, 5 * s);
+        textHalo(c, "后移关", cwX + 40 * s, cwY + 193 * s, 36 * s, tDim, true, Paint.Align.LEFT, halo, 5 * s);
         // 高度标注
         line(c, sx(1418), sy(48), sx(1757), sy(48), dashCol, 2.2f * s, true);
         line(c, sx(1424), sy(1392), sx(1757), sy(1392), dashCol, 2.2f * s, true);
