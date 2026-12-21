@@ -85,7 +85,7 @@ public class BrightnessAdjustmentActivity extends BaseActivity implements View.O
                 isMode=false;
                 switchBrightness.setChecked(false);
             }
-        } catch (Settings.SettingNotFoundException e) {
+        } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
@@ -102,7 +102,7 @@ public class BrightnessAdjustmentActivity extends BaseActivity implements View.O
             if (mode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) {
                 Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
             }
-        } catch (Settings.SettingNotFoundException e) {
+        } catch (Exception e) {
             e.printStackTrace();
         }
     }
@@ -120,7 +120,7 @@ public class BrightnessAdjustmentActivity extends BaseActivity implements View.O
 //                LogUtil.e("XJW","autoBrightness:"+autoBrightness);
 //                seekbarBrightness.setProgress(autoBrightness);
             }
-        } catch (Settings.SettingNotFoundException e) {
+        } catch (Exception e) {
             e.printStackTrace();
         }
     }
@@ -134,7 +134,7 @@ public class BrightnessAdjustmentActivity extends BaseActivity implements View.O
         // 首先需要设置为手动调节屏幕亮度模式
         setScreenManualMode(context);
         ContentResolver contentResolver = context.getContentResolver();
-        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, birghtessValue);
+        try { Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, birghtessValue); } catch (Exception ignored) {}
     }
 
     @Override
