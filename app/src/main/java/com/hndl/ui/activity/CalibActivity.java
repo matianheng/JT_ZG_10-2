@@ -295,7 +295,7 @@ public class CalibActivity extends BaseActivity {
         if (cur < ROWS.length && isDeleted(cur)) cur = nextAlive(cur);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
-        root.setBackgroundColor(Color.rgb(16,24,40));
+        root.setBackgroundColor(com.hndl.ui.utils.Theme.bg(this));
         LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
         tvCount = new TextView(this); tvCount.setTextSize(26); tvCount.setTextColor(Color.rgb(255,196,0)); rowsBox.addView(tvCount);
         StructDiagramView diagram = new StructDiagramView(this);

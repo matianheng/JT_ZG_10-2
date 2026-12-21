@@ -1588,7 +1588,7 @@ public class HomeExactView extends View {
             if (hit.r.contains(dx, dy)) {
                 pressedAt = System.currentTimeMillis();
                 switch (hit.action) {
-                    case A_THEME: dark = !dark; break;
+                    case A_THEME: dark = !dark; com.hndl.ui.utils.Theme.setDark(getContext(), dark); break;
                     case A_TOP_PREV: cycleTop(-1); break;
                     case A_TOP_NEXT: cycleTop(1); break;
                     case A_TOP_DOT: topCard = hit.arg; break;
