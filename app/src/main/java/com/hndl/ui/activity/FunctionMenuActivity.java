@@ -40,11 +40,11 @@ public class FunctionMenuActivity extends BaseActivity implements View.OnClickLi
     private GridView gridView;
 
     private int[] nameStr = {R.string.work_settings, R.string.motor_status_display, R.string.virtual_wall,
-            R.string.brightness_adjustment, R.string.wifi_name, R.string.online_upgrade, R.string.browser_name};
+            R.string.brightness_adjustment, R.string.wifi_name, R.string.browser_name, R.string.online_upgrade};
     private int[] iconId = {R.drawable.work_settings_icon, R.drawable.motor_display_icon, R.drawable.virtual_wall_icon,
-            R.drawable.brightness_adjust_icon, R.drawable.wifi_icon, R.drawable.update_icon, R.drawable.wifi_icon};
+            R.drawable.brightness_adjust_icon, R.drawable.wifi_icon, R.drawable.wifi_icon, R.drawable.update_icon};
     private Class[] classFrom = {null, MotorStatusDisplayActivity.class, VirtualWallActivity.class,
-            BrightnessAdjustmentActivity.class, WifiActivity.class, null, BrowserActivity.class};
+            BrightnessAdjustmentActivity.class, WifiActivity.class, BrowserActivity.class, null};
 
     private List<Map<String, Object>> list = new ArrayList<>();
 
