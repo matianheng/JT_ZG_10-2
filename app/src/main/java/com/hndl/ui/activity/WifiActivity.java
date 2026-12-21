@@ -140,6 +140,8 @@ public class WifiActivity extends BaseActivity implements View.OnClickListener, 
                     title = getString(R.string.unknown_network_hidden_network);
                 }
                 tvWifiName.setText(title);
+                tvWifiName.setTextColor(com.hndl.ui.utils.Theme.text(WifiActivity.this));
+                tvWifiState.setTextColor(com.hndl.ui.utils.Theme.dim(WifiActivity.this));
                 ivWifi.setImageResource(getLevelIcon(calculateSignalLevel(item.level(), 100)));
                 if (item.isEncrypt()) {
                     tvWifiState.setText(getString(R.string.encryption));
@@ -347,6 +349,8 @@ public class WifiActivity extends BaseActivity implements View.OnClickListener, 
                     title = getString(R.string.unknown_network_hidden_network);
                 }
                 tvWifiName.setText(title);
+                tvWifiName.setTextColor(com.hndl.ui.utils.Theme.text(WifiActivity.this));
+                tvWifiState.setTextColor(com.hndl.ui.utils.Theme.dim(WifiActivity.this));
                 ivWifi.setImageResource(getLevelIcon(calculateSignalLevel(item.level(), 100)));
                 if (item.isConnected()) {
                     tvWifiState.setText(getString(R.string.connected));
