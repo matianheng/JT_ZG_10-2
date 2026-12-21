@@ -195,7 +195,7 @@ public class CalibActivity extends BaseActivity {
     private LinearLayout stickyHeader;
     // 列宽权重: 表头与每行共用同一套, 保证上下对齐
     private static final float[] COL_W = {0.55f,0.55f,0.75f,0.65f,0.65f,0.85f,0.85f,0.75f,0.75f,0.75f,0.95f,1.15f,1.0f};
-    private static final String[] HEADERS = {"序号","臂节","臂长","角度","吊重","实时长","实时角","P1","P2","显示重量","幅度","测量","操作"};
+    private static final String[] HEADERS = {"序号","臂节","臂长","角度","吊重","实时长","实时角","P1","P2","显示重量","幅度","实际幅度","操作"};
     private LinearLayout makeHeader() {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL); h.setPadding(16,8,16,8);
