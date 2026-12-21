@@ -768,8 +768,26 @@ public abstract class BaseActivity extends AppCompatActivity {
     };
 
     @Override
+    // 全程序主题跟随首页黑白: 遍历控件树重染背景/文字
+    private void applyTheme(android.view.View v) {
+        boolean dark = com.hndl.ui.utils.Theme.dark(this);
+        if (v instanceof android.widget.TextView && !(v instanceof android.widget.Button)) {
+            ((android.widget.TextView) v).setTextColor(com.hndl.ui.utils.Theme.text(this));
+        }
+        if (v.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+            int c = ((android.graphics.drawable.ColorDrawable) v.getBackground()).getColor();
+            int lum = (android.graphics.Color.red(c) * 299 + android.graphics.Color.green(c) * 587 + android.graphics.Color.blue(c) * 114) / 1000;
+            if (!dark && lum < 100) v.setBackgroundColor(com.hndl.ui.utils.Theme.bg(this));
+            if (dark && lum > 200) v.setBackgroundColor(com.hndl.ui.utils.Theme.bg(this));
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) applyTheme(g.getChildAt(i));
+        }
+    }
     protected void onResume() {
         super.onResume();
+        getWindow().getDecorView().post(() -> applyTheme(getWindow().getDecorView()));
     }
 
     // 初始化控件
