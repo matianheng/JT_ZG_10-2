@@ -770,7 +770,8 @@ public abstract class BaseActivity extends AppCompatActivity {
     // 全程序主题跟随首页黑白: 遍历控件树重染背景/文字
     private void applyTheme(android.view.View v) {
         boolean dark = com.hndl.ui.utils.Theme.dark(this);
-        if (v instanceof android.widget.ImageView) {
+        // 彩色功能图标不 tint, 只小尺寸单色返回图标跟随主题
+        if (v instanceof android.widget.ImageView && v.getWidth() > 0 && v.getWidth() < 80 && v.getHeight() < 80) {
             ((android.widget.ImageView) v).setColorFilter(com.hndl.ui.utils.Theme.text(this));
         }
         if (v instanceof android.widget.TextView) {
