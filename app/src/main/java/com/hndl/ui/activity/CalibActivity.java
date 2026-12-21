@@ -15,6 +15,7 @@ import com.hndl.ui.AppData;
 import static com.hndl.ui.utils.MyUtils.constructSerialData;
 /** 自标定采集表: 与JTC12吊载实验表同行序, 每行保存按钮, 存完自动下一行, 断电续采 */
 public class CalibActivity extends BaseActivity {
+    private int stage=1; private String pk(String k){ return "s"+stage+"_"+k; }
     private String liveLen="",liveAng="",liveP1="",liveP2="",liveAw="",liveMw="",livePct="";
     private static int getInteger(byte b){ return b & 0xFF; }
     @Override public void initView() {}
@@ -261,7 +262,7 @@ public class CalibActivity extends BaseActivity {
         if (cur == idx) {
             cur = nextAlive(idx + 1);
             if (cur >= ROWS.length) { for (int i = idx - 1; i >= 0; i--) if (!isDeleted(i)) { cur = i; break; } }
-            sp.edit().putInt("cur_row", cur).apply();
+            sp.edit().putInt(pk("cur_row"), cur).apply();
         }
         refresh();
     }
@@ -269,14 +270,14 @@ public class CalibActivity extends BaseActivity {
         java.util.ArrayList<Integer> st = delStack();
         if (st.isEmpty()) { tvCount.setText("没有可恢复的行"); return; }
         int idx = st.remove(st.size() - 1); saveDelStack(st);
-        cur = idx; sp.edit().putInt("cur_row", cur).apply();
+        cur = idx; sp.edit().putInt(pk("cur_row"), cur).apply();
         refresh(); scrollToCur();
     }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = getSharedPreferences("calib", MODE_PRIVATE);
         if (sp.getInt("fmt", 0) != 2) { sp.edit().clear().putInt("fmt", 2).apply(); }
-        cur = sp.getInt("cur_row", 0);
+        stage = sp.getInt("stage", 1); cur = sp.getInt(pk("cur_row"), 0);
         if (cur < ROWS.length && isDeleted(cur)) cur = nextAlive(cur);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,24,28,24);
@@ -324,6 +325,13 @@ public class CalibActivity extends BaseActivity {
         etMeasAmp.setHint("如 5.5"); etMeasAmp.setHintTextColor(Color.rgb(148,163,184));
         etMeasAmp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         measRow.addView(measLab); measRow.addView(etMeasAmp); rowsBox.addView(measRow);
+        LinearLayout tabRow = new LinearLayout(this); tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] tabNames = {"第一次标定","第二次标定","第三次标定"};
+        for (int t=1;t<=3;t++) { final int tt=t; Button tb=new Button(this); tb.setText(tabNames[t-1]+(t==stage?" ●":""));
+            tb.setOnClickListener(v->{ if(tt>1 && !sp.getBoolean("s"+(tt-1)+"_fit_use",false)){ tvCount.setText("先完成第"+(tt-1)+"次融合,才能进第"+tt+"次"); return; }
+                stage=tt; sp.edit().putInt("stage",stage).apply(); recreate(); });
+            tabRow.addView(tb); }
+        rowsBox.addView(tabRow);
         LinearLayout ioRow = new LinearLayout(this); ioRow.setOrientation(LinearLayout.HORIZONTAL);
         Button btnExport = new Button(this); btnExport.setText("开热点导入/导出");
         btnExport.setOnClickListener(v -> exportData());
@@ -335,10 +343,10 @@ public class CalibActivity extends BaseActivity {
         ioRow.addView(btnExport); ioRow.addView(btnImport); rowsBox.addView(ioRow);
         // 表头滚到顶部吸顶
         Button btnFit = new Button(this);
-        btnFit.setText(sp.getBoolean("fit_use", false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用" + sp.getString("fit_reason", "") + "(点击启用)");
+        btnFit.setText(sp.getBoolean(pk("fit_use"), false) ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用" + sp.getString(pk("fit_reason"), "") + "(点击启用)");
         btnFit.setOnClickListener(v -> {
-            boolean use = !sp.getBoolean("fit_use", false);
-            sp.edit().putBoolean("fit_use", use).apply();
+            boolean use = !sp.getBoolean(pk("fit_use"), false);
+            sp.edit().putBoolean(pk("fit_use"), use).apply();
             btnFit.setText(use ? "融合标定: 使用中(点击停用)" : "融合标定: 未使用(点击启用)");
             if (use) fitAndSend(); else sendGainCorr(895, -42);
         });
@@ -357,7 +365,7 @@ public class CalibActivity extends BaseActivity {
             wt.setGravity(android.view.Gravity.CENTER);
             wt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
             wt.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[4]));
-            wt.setText(sp.getString("weight_" + idx, ROWS[idx][3] + ""));
+            wt.setText(sp.getString(pk("weight_") + idx, ROWS[idx][3] + ""));
             rowWeight[i] = wt;
             row.addView(wt, 5);
             Button btn = new Button(this); btn.setText("保存");
@@ -369,11 +377,11 @@ public class CalibActivity extends BaseActivity {
             meas.setGravity(android.view.Gravity.CENTER);
             meas.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
             meas.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[11]));
-            meas.setText(sp.getString("meas_" + idx, ""));
+            meas.setText(sp.getString(pk("meas_") + idx, ""));
             rowMeas[i] = meas;
             btn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, COL_W[12]));
             row.addView(meas); row.addView(btn);
-            row.setOnClickListener(v -> { cur = idx; sp.edit().putInt("cur_row", cur).apply(); refresh(); });
+            row.setOnClickListener(v -> { cur = idx; sp.edit().putInt(pk("cur_row"), cur).apply(); refresh(); });
             // 左滑删除: 横向滑动占主导才触发, 纵向滚动优先; 输入框/按钮区域不触发
             final float[] down = new float[2]; final boolean[] swiped = new boolean[1];
             row.setOnTouchListener((v, e) -> {
@@ -439,8 +447,8 @@ public class CalibActivity extends BaseActivity {
         sb.append("\uFEFF序号,臂节,臂长,角度,砝码,采集数据,测量幅度\n");
         for (int i = 0; i < ROWS.length; i++) {
             sb.append(i+1).append(",").append((int)ROWS[i][0]).append(",").append(ROWS[i][1]).append(",")
-              .append((int)ROWS[i][2]).append(",").append(sp.getString("weight_"+i, ROWS[i][3]+"")).append(",\"")
-              .append(sp.getString("row_"+i,"")).append("\",").append(sp.getString("meas_"+i,"")).append("\n");
+              .append((int)ROWS[i][2]).append(",").append(sp.getString(pk("weight_")+i, ROWS[i][3]+"")).append(",\"")
+              .append(sp.getString(pk("row_")+i,"")).append("\",").append(sp.getString(pk("meas_")+i,"")).append("\n");
         }
         for (int d : delStack()) sb.append("DELETED,").append(d).append("\n");
         for (String k : sp.getAll().keySet()) if (k.startsWith("struct_"))
@@ -460,20 +468,20 @@ public class CalibActivity extends BaseActivity {
         // 用已采集行做线性拟合: 目标(吊重+钩0.2) = a*显示重量 + b, 折算增益/偏置下发
         double sx=0, sy=0, sxx=0, sxy=0; int n=0;
         for (int i=0;i<ROWS.length;i++) {
-            String saved = sp.getString("row_"+i, null);
+            String saved = sp.getString(pk("row_")+i, null);
             if (saved == null || saved.isEmpty() || saved.equals("DELETED")) continue;
             String aw = pick(saved, "实重");
             if (aw.isEmpty()) continue;
             double x = Double.parseDouble(aw);
-            double y = Double.parseDouble(sp.getString("weight_"+i, ROWS[i][3]+"")) + 0.2;
+            double y = Double.parseDouble(sp.getString(pk("weight_")+i, ROWS[i][3]+"")) + 0.2;
             sx+=x; sy+=y; sxx+=x*x; sxy+=x*y; n++;
         }
-        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); sp.edit().putBoolean("fit_use", false).putString("fit_reason", ": 采集点太少(" + n + "),至少3点").apply(); return; }
+        if (n < 3) { tvCount.setText("采集点太少(" + n + "), 至少3点再融合"); sp.edit().putBoolean(pk("fit_use"), false).putString(pk("fit_reason"), ": 采集点太少(" + n + "),至少3点").apply(); return; }
         double denom = n*sxx - sx*sx;
-        if (denom < 1.0) { tvCount.setText("吊重跨度太小, 采不同重量再融合"); sp.edit().putBoolean("fit_use", false).putString("fit_reason", ": 吊重跨度太小,采不同重量").apply(); return; }
+        if (denom < 1.0) { tvCount.setText("吊重跨度太小, 采不同重量再融合"); sp.edit().putBoolean(pk("fit_use"), false).putString(pk("fit_reason"), ": 吊重跨度太小,采不同重量").apply(); return; }
         double a = (n*sxy - sx*sy) / denom;
         double b = (sy - a*sx) / n;
-        if (a < 0.7 || a > 1.3 || Math.abs(b) > 1.0) { tvCount.setText("拟合超出安全范围 a=" + a + " b=" + b + ", 已拒绝"); sp.edit().putBoolean("fit_use", false).putString("fit_reason", ": 拟合超安全范围 a=" + a + " b=" + b).apply(); return; }
+        if (a < 0.7 || a > 1.3 || Math.abs(b) > 1.0) { tvCount.setText("拟合超出安全范围 a=" + a + " b=" + b + ", 已拒绝"); sp.edit().putBoolean(pk("fit_use"), false).putString(pk("fit_reason"), ": 拟合超安全范围 a=" + a + " b=" + b).apply(); return; }
         int gain = (int) Math.round(895 * a);
         int corr = (int) Math.round(-42 * a + b * 100);
         sendGainCorr(gain, corr);
@@ -762,7 +770,7 @@ public class CalibActivity extends BaseActivity {
                 String[] f = line.split(",", 7);
                 try { int idx = Integer.parseInt(f[0].trim()) - 1;
                     if (idx >= 0 && idx < ROWS.length && f.length >= 7) {
-                        sp.edit().putString("weight_"+idx, f[4]).putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); cnt++;
+                        sp.edit().putString(pk("weight_")+idx, f[4]).putString(pk("row_")+idx, f[5].replace("\"","")).putString(pk("meas_")+idx, f[6]).apply(); cnt++;
                     } } catch (Exception ignored) {}
             }
         }
@@ -790,7 +798,7 @@ public class CalibActivity extends BaseActivity {
                         String[] f = line.split(",", 7);
                         try { int idx = Integer.parseInt(f[0].trim()) - 1;
                             if (idx >= 0 && idx < ROWS.length && f.length >= 7) {
-                                sp.edit().putString("weight_"+idx, f[4]).putString("row_"+idx, f[5].replace("\"","")).putString("meas_"+idx, f[6]).apply(); n++;
+                                sp.edit().putString(pk("weight_")+idx, f[4]).putString(pk("row_")+idx, f[5].replace("\"","")).putString(pk("meas_")+idx, f[6]).apply(); n++;
                             } } catch (Exception ignored) {}
                     }
                 }
@@ -803,7 +811,7 @@ public class CalibActivity extends BaseActivity {
     private void saveRow(int idx) {
         String val = "臂长"+liveLen+"m 角度"+liveAng+"° P1="+liveP1+" P2="+liveP2+" 实重"+liveAw+"t 额定"+liveMw+"t 力矩"+livePct+"% 计算幅度"+AppData.amplitudeValue+"m 测量幅度"+rowMeas[idx].getText().toString()+"m 高度"+AppData.heightValue+"m";
         cur = nextAlive(idx + 1);
-        sp.edit().putString("weight_" + idx, rowWeight[idx].getText().toString()).putString("meas_" + idx, rowMeas[idx].getText().toString()).putString("row_" + idx, val).putInt("cur_row", cur).apply();
+        sp.edit().putString(pk("weight_") + idx, rowWeight[idx].getText().toString()).putString(pk("meas_") + idx, rowMeas[idx].getText().toString()).putString(pk("row_") + idx, val).putInt(pk("cur_row"), cur).apply();
         int ampCm = (int)(AppData.amplitudeValue * 100);
         int hCm = (int)(AppData.heightValue * 100);
         byte[] data = new byte[]{(byte)0x23, 0x30, 0x20, (byte)(idx + 1),
@@ -819,9 +827,9 @@ public class CalibActivity extends BaseActivity {
         for (int i = 0; i < ROWS.length; i++) {
             boolean del = st.contains(i);
             rowLayout[i].setVisibility(del ? View.GONE : View.VISIBLE);
-            String saved = sp.getString("row_" + i, null);
+            String saved = sp.getString(pk("row_") + i, null);
             if (saved != null && !del) done++;
-            if (!rowMeas[i].hasFocus()) rowMeas[i].setText(sp.getString("meas_" + i, ""));
+            if (!rowMeas[i].hasFocus()) rowMeas[i].setText(sp.getString(pk("meas_") + i, ""));
             float[] r = ROWS[i];
             rowCells[i][0].setText((i + 1) + "");
             rowCells[i][1].setText((int)r[0] + "");
