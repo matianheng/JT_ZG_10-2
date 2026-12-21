@@ -673,7 +673,12 @@ public class CalibActivity extends BaseActivity {
                 got += n;
             }
             java.io.OutputStream out = sock.getOutputStream();
-            if (reqHead.startsWith("POST")) {
+            if (reqHead.startsWith("POST") && reqHead.contains("/perf")) {
+                importPerfStream(new java.io.ByteArrayInputStream(bodyBuf, 0, got));
+                byte[] body = ("<meta charset=utf-8><body style='font-size:22px;padding:20px'><b>性能表已上传, 屏上生成中</b></body>").getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
+                out.write(body);
+            } else if (reqHead.startsWith("POST")) {
                 int impCnt = importCsvText(new String(bodyBuf, 0, got, "UTF-8"));
                 byte[] body = ("<meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
                     + "<body style='font-size:22px;padding:20px'><b>导入完成 " + impCnt + " 行</b>"
@@ -690,6 +695,8 @@ public class CalibActivity extends BaseActivity {
                     + "<p><a href=/calib.csv style='display:block;background:#1677ff;color:#fff;text-align:center;padding:18px;border-radius:12px;font-size:22px;text-decoration:none'>下载Excel(csv)</a></p>"
                     + "<label style='display:block;background:#16a34a;color:#fff;text-align:center;padding:18px;border-radius:12px;font-size:22px'>选择csv文件导入"
                     + "<input id=f type=file accept='.csv,text/csv,text/plain' style='display:none'></label>"
+                    + "<label style='display:block;background:#f59e0b;color:#fff;text-align:center;padding:18px;border-radius:12px;font-size:22px;margin-top:12px'>上传性能表Excel生成标定列表"
+                    + "<input id=pf type=file accept='.xlsx' style='display:none'></label>"
                     + "<p id=msg style='font-size:20px;color:#16a34a'></p>"
                     + "<p style='color:#888'>或粘贴csv内容:</p>"
                     + "<form method=POST enctype=text/plain><textarea name=d rows=10 style='width:100%;font-size:16px' placeholder=粘贴csv内容></textarea>"
@@ -699,7 +706,11 @@ public class CalibActivity extends BaseActivity {
                     + "var r=new FileReader();r.onload=function(){fetch('/',{method:'POST',body:r.result})"
                     + ".then(function(resp){return resp.text();}).then(function(t){m.innerHTML=t;})"
                     + ".catch(function(err){m.textContent='导入失败: '+err;});};"
-                    + "r.onerror=function(){m.textContent='读文件失败';};r.readAsText(file,'UTF-8');};</script>"
+                    + "r.onerror=function(){m.textContent='读文件失败';};r.readAsText(file,'UTF-8');};
+                    document.getElementById('pf').onchange=function(e){var file=e.target.files[0];if(!file)return;
+                    var m=document.getElementById('msg');m.textContent='正在上传性能表 '+file.name+' ...';
+                    fetch('/perf',{method:'POST',body:file}).then(function(resp){return resp.text();})
+                    .then(function(t){m.innerHTML=t;}).catch(function(err){m.textContent='上传失败: '+err;});};</script>"
                     + "</body></html>";
                 byte[] body = html.getBytes("UTF-8");
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
@@ -806,10 +817,11 @@ public class CalibActivity extends BaseActivity {
     }
     // 性能表Excel上传: 解析第一张表(幅度行 x 臂长列=额定kg), 生成标定列表
     // 角度10度一档, 够不到降5度, 差不满5度不加(安全)
-    private void importPerf(android.net.Uri uri) {
+    private void importPerf(android.net.Uri uri) { try { importPerfStream(getContentResolver().openInputStream(uri)); } catch (Exception e) { tvCount.setText("性能表导入失败: " + e.getMessage()); } }
+    private void importPerfStream(java.io.InputStream ins) {
         new Thread(() -> {
             try {
-                java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(getContentResolver().openInputStream(uri));
+                java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(ins);
                 String sheet = null; String shared = ""; java.util.zip.ZipEntry e;
                 while ((e = zis.getNextEntry()) != null) {
                     if (e.getName().equals("xl/sharedStrings.xml") || e.getName().equals("xl/worksheets/sheet1.xml")) {
