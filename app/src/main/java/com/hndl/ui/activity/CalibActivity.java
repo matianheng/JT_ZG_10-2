@@ -199,7 +199,7 @@ public class CalibActivity extends BaseActivity {
     private LinearLayout makeHeader() {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL); h.setPadding(16,8,16,8);
-        h.setBackgroundColor(Color.rgb(30,41,59));
+        h.setBackgroundColor(com.hndl.ui.utils.Theme.panel(this));
         for (int c = 0; c < HEADERS.length; c++) {
             TextView t = new TextView(this); t.setText(HEADERS[c]); t.setTextSize(16);
             t.setTextColor(Color.rgb(148,163,184)); t.setGravity(android.view.Gravity.CENTER);
@@ -986,7 +986,7 @@ public class CalibActivity extends BaseActivity {
             rowCells[i][9].setText(pick(saved, "实重"));
             rowCells[i][10].setText(pick(saved, "计算幅度"));
             GradientDrawable card = new GradientDrawable(); card.setCornerRadius(16);
-            card.setColor(i == cur ? Color.rgb(51,65,85) : Color.rgb(30,41,59));
+            card.setColor(i == cur ? Color.rgb(255,196,0) : com.hndl.ui.utils.Theme.panel(this));
             if (i == cur) card.setStroke(3, Color.rgb(255,196,0));
             rowLayout[i].setBackground(card);
             rowBtn[i].setText(saved == null ? "保存" : "修改");
