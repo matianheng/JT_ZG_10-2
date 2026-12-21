@@ -39,7 +39,7 @@ public class ModelSelectionActivity extends BaseActivity implements View.OnClick
     private ListView listView1;
     private ListView listView2;
 
-    private String[] strName1={"JPC100E5-Ⅰ","JPC100E5-Ⅱ","JPC100E5-Ⅲ","JPC100H5","12H6C-1","JTC12H5B-I"};
+    private String[] strName1={"JPC100E5-Ⅰ","JPC100E5-Ⅱ","JPC100E5-Ⅲ","JPC100H5","JTC12H6C-1","JTC12H5B-I"};
     private int[] type1={2,3,4,5,32,36};
     private List<Map<String,Object>> listData1=new ArrayList<>();
     private String[] strName2={"JPC100H5","JPC100H5Ⅱ","JPC120H5","JPC120H5Ⅱ","JPC160H5","JPC160H5Ⅱ",
