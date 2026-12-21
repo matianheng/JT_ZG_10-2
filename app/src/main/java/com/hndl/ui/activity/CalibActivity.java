@@ -304,7 +304,7 @@ public class CalibActivity extends BaseActivity {
             {"A基本臂长m","8.8"},{"B上-下铰X","4.9"},{"C下铰-油缸下铰X","1.8"},{"D上-下铰Y","0.385"},
             {"E下铰-油缸下铰Y","0.8"},{"F回转-下铰X","1.5"},{"G前滑轮Y","0.338"},{"H后滑轮X","0.012"},
             {"I臂端滑轮Y","0.194"},{"K臂端滑轮X","0.427"},{"L前后滑轮Y距","0.812"},{"M前滑轮径","0.29"},
-            {"P下铰到地Y","2.73"},{"钢绳kg/m","0.6932"},{"主倍率","6"},{"副倍率","1"}};
+            {"P下铰到地Y","2.73"},{"钢绳kg/m","0.6932"},{"主倍率","6"},{"副倍率","1"},{"单绳额定t","2.85"},{"小钩重t","0"}};
         LinearLayout structRow = null;
         for (int si = 0; si < structDefs.length; si++) {
             if (si % 4 == 0) { structRow = new LinearLayout(this); structRow.setOrientation(LinearLayout.HORIZONTAL); rowsBox.addView(structRow); }
