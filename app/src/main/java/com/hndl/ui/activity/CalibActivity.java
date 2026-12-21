@@ -1027,7 +1027,7 @@ public class CalibActivity extends BaseActivity {
                 p.setColor(Color.rgb(255,196,0)); p.setStrokeWidth(3);
                 cv.drawLine(x, y, lx, ly - 8, p);
                 cv.drawCircle(x, y, 9, p);
-                p.setColor(Color.WHITE); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2);
+                p.setColor(com.hndl.ui.utils.Theme.text(getContext())); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2);
                 cv.drawCircle(x, y, 9, p); p.setStyle(Paint.Style.FILL);
                 cv.drawText(labs[i], lx, ly, p);
             }
@@ -1035,14 +1035,14 @@ public class CalibActivity extends BaseActivity {
             float ax = ox + 430 * scale, ay = 500 * scale;
             p.setColor(Color.rgb(255,196,0)); p.setStrokeWidth(3);
             cv.drawLine(ax, ay, w * 0.52f, h * 0.30f, p); cv.drawCircle(ax, ay, 9, p);
-            p.setColor(Color.WHITE); cv.drawText("A 基本臂", w * 0.52f, h * 0.30f, p);
+            p.setColor(com.hndl.ui.utils.Theme.text(getContext())); cv.drawText("A 基本臂", w * 0.52f, h * 0.30f, p);
             // P 尺寸线
             float px = ox + 158 * scale, py1 = 660 * scale, py2 = 895 * scale;
             p.setColor(Color.rgb(148,163,184)); p.setStrokeWidth(3);
             cv.drawLine(px, py1, px, py2, p);
             cv.drawLine(px - 12, py1, px + 12, py1, p);
             cv.drawLine(px - 12, py2, px + 12, py2, p);
-            p.setColor(Color.WHITE); cv.drawText("P", px - 38, (py1 + py2) / 2, p);
+            p.setColor(com.hndl.ui.utils.Theme.text(getContext())); cv.drawText("P", px - 38, (py1 + py2) / 2, p);
         }
     }
 }
