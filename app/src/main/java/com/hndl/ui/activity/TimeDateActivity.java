@@ -60,8 +60,8 @@ public class TimeDateActivity extends BaseActivity implements View.OnClickListen
                 .init();
         initView();
         initData();
-        android.provider.Settings.System.putString(AppData.getInstance().getContentResolver(),
-                android.provider.Settings.System.TIME_12_24, "24");
+        try { android.provider.Settings.System.putString(AppData.getInstance().getContentResolver(),
+                android.provider.Settings.System.TIME_12_24, "24"); } catch (Exception ignored) {}
     }
 
     @Override
