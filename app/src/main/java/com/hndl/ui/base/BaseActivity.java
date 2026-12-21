@@ -767,7 +767,6 @@ public abstract class BaseActivity extends AppCompatActivity {
         }
     };
 
-    @Override
     // 全程序主题跟随首页黑白: 遍历控件树重染背景/文字
     private void applyTheme(android.view.View v) {
         boolean dark = com.hndl.ui.utils.Theme.dark(this);
@@ -789,6 +788,7 @@ public abstract class BaseActivity extends AppCompatActivity {
             for (int i = 0; i < g.getChildCount(); i++) applyTheme(g.getChildAt(i));
         }
     }
+    @Override
     protected void onResume() {
         super.onResume();
         getWindow().getDecorView().post(() -> applyTheme(getWindow().getDecorView()));
