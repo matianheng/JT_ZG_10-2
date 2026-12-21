@@ -776,7 +776,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         }
         if (v instanceof android.widget.TextView) {
             ((android.widget.TextView) v).setTextColor(com.hndl.ui.utils.Theme.text(this));
-            if (v instanceof android.widget.Button) v.setBackgroundColor(com.hndl.ui.utils.Theme.panel(this));
+            if (v.isClickable()) v.setBackgroundColor(com.hndl.ui.utils.Theme.panel(this));
         }
         if (v instanceof android.view.ViewGroup && ((android.view.ViewGroup) v).getChildCount() > 0
                 && v.getParent() instanceof android.widget.FrameLayout) {
