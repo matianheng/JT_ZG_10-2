@@ -61,6 +61,9 @@ public class BrightnessAdjustmentActivity extends BaseActivity implements View.O
                 //关闭光感
                 //setScreenManualMode(BrightnessActivity.this);
                 ModifySettingsScreenBrightness(BrightnessAdjustmentActivity.this,progress);
+                android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = Math.max(0.01f, progress / 255f);
+                getWindow().setAttributes(lp);
                 seekbarBrightness.setProgress(progress);
             }
 
