@@ -591,8 +591,8 @@ public class HomeExactView extends View {
         }
         float remaining = RADIUS_MAX - d.radius;
         int stRemaining = remaining <= 0 ? 2 : remaining <= 2 ? 1 : 0;
-        int stWallMax = d.radius > RADIUS_MAX ? 2 : remaining <= 2 ? 1 : 0;
-        int stWallMin = d.radius < RADIUS_MIN ? 2 : d.radius <= RADIUS_MIN + 1 ? 1 : 0;
+        int stWallMax = 0; // 虚拟墙未开启不报警
+        int stWallMin = 0;
         int stAngMax = d.angle > ANGLE_MAX ? 2 : d.angle >= ANGLE_MAX - 3 ? 1 : 0;
         int stAngMin = d.angle < ANGLE_MIN ? 2 : d.angle <= ANGLE_MIN + 3 ? 1 : 0;
         String[][] lims = {
