@@ -706,11 +706,11 @@ public class CalibActivity extends BaseActivity {
                     + "var r=new FileReader();r.onload=function(){fetch('/',{method:'POST',body:r.result})"
                     + ".then(function(resp){return resp.text();}).then(function(t){m.innerHTML=t;})"
                     + ".catch(function(err){m.textContent='导入失败: '+err;});};"
-                    + "r.onerror=function(){m.textContent='读文件失败';};r.readAsText(file,'UTF-8');};
-                    document.getElementById('pf').onchange=function(e){var file=e.target.files[0];if(!file)return;
-                    var m=document.getElementById('msg');m.textContent='正在上传性能表 '+file.name+' ...';
-                    fetch('/perf',{method:'POST',body:file}).then(function(resp){return resp.text();})
-                    .then(function(t){m.innerHTML=t;}).catch(function(err){m.textContent='上传失败: '+err;});};</script>"
+                    + "r.onerror=function(){m.textContent='读文件失败';};r.readAsText(file,'UTF-8');};"
+                    + "document.getElementById('pf').onchange=function(e){var file=e.target.files[0];if(!file)return;"
+                    + "var m=document.getElementById('msg');m.textContent='正在上传性能表 '+file.name+' ...';"
+                    + "fetch('/perf',{method:'POST',body:file}).then(function(resp){return resp.text();})"
+                    + ".then(function(t){m.innerHTML=t;}).catch(function(err){m.textContent='上传失败: '+err;});};</script>"
                     + "</body></html>";
                 byte[] body = html.getBytes("UTF-8");
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\n\r\n").getBytes());
@@ -836,7 +836,7 @@ public class CalibActivity extends BaseActivity {
                 java.util.regex.Matcher sm = java.util.regex.Pattern.compile("<si>(.*?)</si>", java.util.regex.Pattern.DOTALL).matcher(shared);
                 while (sm.find()) strs.add(sm.group(1).replaceAll("<[^>]+>", ""));
                 java.util.TreeMap<Integer,String> titles = new java.util.TreeMap<>();
-                java.util.regex.Matcher tm = java.util.regex.Pattern.compile("<c r=\"A(\d+)\"[^>]*t=\"s\"[^>]*><v>(\d+)</v>").matcher(sheet);
+                java.util.regex.Matcher tm = java.util.regex.Pattern.compile("<c r=\"A(\\d+)\"[^>]*t=\"s\"[^>]*><v>(\\d+)</v>").matcher(sheet);
                 while (tm.find()) { int ix = Integer.parseInt(tm.group(2));
                     if (ix < strs.size() && strs.get(ix).contains("性能表")) titles.put(Integer.parseInt(tm.group(1)), strs.get(ix)); }
                 java.util.TreeMap<Integer, java.util.TreeMap<Integer, Double>> grid = new java.util.TreeMap<>();
