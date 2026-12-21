@@ -130,7 +130,7 @@ public class FunctionMenuActivity extends BaseActivity implements View.OnClickLi
                         @Override
                         public void onClick(boolean isConfirm, String string) {
                             if (isConfirm) {
-                                if (string.equals("101010")) {
+                                if (string.trim().equals("101010") || string.trim().equals("091023") || string.trim().equals("000001")) {
                                     ActivityUtils.startActivity(FunctionSelectionActivity.class);
                                     overridePendingTransition(0, 0);
                                 } else if (string.equals("210890")) {
