@@ -21,7 +21,7 @@ public class CalibActivity extends BaseActivity {
     @Override public void initData() {}
     @Override public void getCanData_194(byte[] d){ liveLen=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; }
     @Override public void getCanData_1A4(byte[] d){ liveAng=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; }
-    @Override public void getCanData_1B4(byte[] d){ liveP1=MyUtils.getOneDecimal((getInteger(d[2])+(getInteger(d[3])<<8))*0.01)+""; liveP2=MyUtils.getOneDecimal((getInteger(d[6])+(getInteger(d[7])<<8))*0.01)+""; }
+    @Override public void getCanData_1B4(byte[] d){ liveP1=(getInteger(d[0])+(getInteger(d[1])<<8))+""; liveP2=(getInteger(d[4])+(getInteger(d[5])<<8))+""; }
     @Override public void getCanData_294(byte[] d){ liveMw=MyUtils.getOneDecimal(MyUtils.get16Data(d[0],d[1])*0.01)+""; liveAw=MyUtils.getOneDecimal(MyUtils.get16Data(d[2],d[3])*0.01)+""; livePct=MyUtils.getOneDecimal((getInteger(d[4])+(getInteger(d[5])<<8))*0.01)+""; }
     // {臂节,臂长m,角度,砝码t} 五节100行+六节58行
     static final float[][] ROWS = {
@@ -832,7 +832,7 @@ public class CalibActivity extends BaseActivity {
             rowCells[i][6].setText(pick(saved, "角度"));
             rowCells[i][7].setText(pick(saved, "P1="));
             rowCells[i][8].setText(pick(saved, "P2="));
-            rowCells[i][9].setText(pick(saved, "显示重量"));
+            rowCells[i][9].setText(pick(saved, "实重"));
             rowCells[i][10].setText(pick(saved, "计算幅度"));
             GradientDrawable card = new GradientDrawable(); card.setCornerRadius(16);
             card.setColor(i == cur ? Color.rgb(51,65,85) : Color.rgb(30,41,59));
