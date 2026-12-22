@@ -493,6 +493,7 @@ public class CalibActivity extends BaseActivity {
         // 用已采集行做线性拟合: 目标(吊重+钩0.2) = a*显示重量 + b, 折算增益/偏置下发
         double sx=0, sy=0, sxx=0, sxy=0; int n=0;
         for (int i=0;i<ROWS.length;i++) {
+            if (isDeleted(i)) continue;
             String saved = sp.getString(pk("row_")+i, null);
             if (saved == null || saved.isEmpty() || saved.equals("DELETED")) continue;
             String aw = pick(saved, "实重");
