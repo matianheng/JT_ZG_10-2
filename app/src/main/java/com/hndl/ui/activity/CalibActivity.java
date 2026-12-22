@@ -494,6 +494,9 @@ public class CalibActivity extends BaseActivity {
         double sx=0, sy=0, sxx=0, sxy=0; int n=0;
         for (int i=0;i<ROWS.length;i++) {
             if (isDeleted(i)) continue;
+            String meas = sp.getString(pk("meas_")+i, "");
+            if (meas == null || meas.trim().isEmpty()) continue;
+            try { if (Double.parseDouble(meas.trim()) <= 0) continue; } catch (Exception e) { continue; }
             String saved = sp.getString(pk("row_")+i, null);
             if (saved == null || saved.isEmpty() || saved.equals("DELETED")) continue;
             String aw = pick(saved, "实重");
