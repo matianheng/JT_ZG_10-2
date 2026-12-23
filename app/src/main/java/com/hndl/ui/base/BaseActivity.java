@@ -124,6 +124,10 @@ public abstract class BaseActivity extends AppCompatActivity {
     private static byte[] canData_294s;
     private static byte[] canData_704s;
 
+    // A fixed-length UART packet can contain a short CAN frame. Let pages that
+    // need all eight bytes validate DLC and frame format before dispatch.
+    protected boolean acceptsCanFrame(int id, int dlc, boolean extended) { return true; }
+
     private byte[] parseCanData(byte[] canPkgData) {
         // 如果canPkgData的数据长度不等于 26 个字节，则不符合can的8字节，会导致canData数据解析时错误。 add by chenyaoli,2023.12.28
         if (canPkgData.length != 26) {
@@ -140,6 +144,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         }
         int standCanFlag = canId >> 31 & 0x01;  // 0-标准帧、1-扩展帧
         canId = canId & 0x7FFFFFFF; // 去掉CanId 最高位
+        if (!acceptsCanFrame(canId, canDataLen, standCanFlag != 0)) return null;
         int resultCode = MyUtils.hexChar2Int(canPkgData[canPkgData.length - 1]);
         for (int i = 0; i < 8; i++) {
             int startIndex = 10 + i * 2;

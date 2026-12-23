@@ -1,0 +1,323 @@
+package com.hndl.ui.activity;
+
+import java.io.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
+
+/** Run with -ea against motion_ctrl/tests/calibration_bridge.c. No Android or hardware needed. */
+public final class CalibrationIntegration implements CalibrationLink.Listener {
+    private final BufferedReader input;
+    private final PrintWriter output;
+    private final CalibrationLink link;
+    private final Process process;
+    private byte[] pending;
+    private String error;
+    private CalibrationLink.Header header;
+    private int[] snapshot;
+    private long time;
+    private int count;
+    private int token = 0x22334455;
+    private boolean sendOk = true;
+    private int arm = 5;
+
+    private CalibrationIntegration(String bridge) throws IOException {
+        process = new ProcessBuilder(bridge).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        input = new BufferedReader(new InputStreamReader(process.getInputStream(), "US-ASCII"));
+        output = new PrintWriter(new OutputStreamWriter(process.getOutputStream(), "US-ASCII"), true);
+        link = new CalibrationLink(d -> {
+            assert pending == null;
+            if (sendOk) pending = d;
+            return sendOk;
+        });
+    }
+
+    @Override public void done(CalibrationLink.Header h, int[] p) { header = h; snapshot = p; }
+    @Override public void failed(String why) { error = why; }
+    private String command(String s) throws IOException {
+        output.println(s);
+        String r = input.readLine();
+        if (r == null) throw new EOFException(s);
+        return r;
+    }
+
+    private static String hex(byte[] data) {
+        StringBuilder b = new StringBuilder();
+        for (byte d : data) b.append(String.format(Locale.ROOT, "%02x", d & 255));
+        return b.toString();
+    }
+    private byte[] exchange() throws IOException {
+        assert pending != null;
+        String r = command(hex(pending));
+        assert r.length() == 16 : r;
+        byte[] d = new byte[8];
+        for (int i = 0; i < 8; i++) d[i] = (byte)Integer.parseInt(r.substring(i*2, i*2+2), 16);
+        pending = null;
+        count++;
+        return d;
+    }
+    private void receive(byte[] d) {
+        link.section(arm == 5 ? 5 : 3, time += 10);
+        link.receive(d, time);
+    }
+
+    private void begin(boolean sample, CalibrationLink.Header old, int pair) {
+        snapshot = null; header = null; error = null;
+        link.section(arm == 5 ? 5 : 3, time);
+        link.begin(arm, sample, old, pair, token += 2, time, this);
+    }
+    private void pump() throws IOException {
+        int n = 0;
+        while (pending != null) {
+            receive(exchange());
+            if (++n > 40) throw new AssertionError("request loop");
+        }
+        assert !link.busy();
+    }
+
+    private CalibrationLink.Header read() throws IOException {
+        begin(false, null, 0);
+        pump();
+        assert error == null && header != null : error;
+        return header;
+    }
+    private void pose(int a, String data) throws IOException {
+        arm = a;
+        String status = command("POSE " + a + " " + data);
+        assert status.startsWith("POSE 1 ") : status;
+        link.section(arm == 5 ? 5 : 3, time);
+    }
+    private void save(CalibrationLink.Header before, int pair) throws IOException {
+        begin(false, before, pair);
+        pump();
+        assert error == null && header.saved(pair) : error;
+    }
+
+    // Synthetic ADC fixtures. True K/C are 905/-27 and 925/-29, respectively.
+    // The 5-section last point and 6-section second point follow lowering (+35).
+    private static final String[][] POSES = {
+        {"880 4000 250 290", "880 4000 259 210", "880 5000 256 124", "880 4000 302 124"},
+        {"880 4830 235 210", "1500 4000 279 170", "1500 5000 291 239", "1500 6000 317 247"}
+    };
+    private static final int[] PAYLOAD = {0, 50, 100, 300};
+
+    private static void rejected(Runnable task) {
+        try { task.run(); throw new AssertionError("accepted invalid input"); }
+        catch (IllegalArgumentException expected) { /* expected */ }
+    }
+
+    private CalibrationLink.Header calibrate(int mode) throws IOException {
+        String[] poses = POSES[mode - 5];
+        ArrayList<CalibrationFit.Sample> rows = new ArrayList<>();
+        for (int i = 0; i < poses.length; i++) {
+            pose(mode, poses[i]);
+            begin(true, null, 0);
+            pump();
+            assert error == null && snapshot != null && header.arm == mode : error;
+            assert header.defaults == (895 | (-42 << 16)) && header.active == header.defaults;
+            int[] wrongAd = snapshot.clone();
+            wrongAd[2] ^= 1;
+            rejected(() -> new CalibrationFit.Sample(header, wrongAd, 0, 20, 0));
+            wrongAd[2] ^= 0x10001;
+            rejected(() -> new CalibrationFit.Sample(header, wrongAd, 0, 20, 0));
+            CalibrationFit.Sample point = new CalibrationFit.Sample(header, snapshot, PAYLOAD[i], 20, 0);
+            int fixture = mode == 5 ? (905 | (-27 << 16)) : (925 | (-29 << 16));
+            assert point.predict(fixture) == point.target() : "residual/direction applied incorrectly";
+            String row = "1_" + i;
+            String record = point.encode(row);
+            assert CalibrationFit.Sample.decode(header, row, record).display().equals(point.display());
+            assert CalibrationFit.Sample.decode(header, row + "x", record) == null;
+            rejected(() -> CalibrationFit.Sample.decode(header, row, record + "0"));
+            rows.add(point);
+        }
+        rejected(() -> CalibrationFit.fit(header, rows, 30));
+        rejected(() -> CalibrationFit.fit(header, rows.subList(0,3), 20));
+        rejected(() -> CalibrationFit.fit(header, Arrays.asList(rows.get(1), rows.get(2),
+                rows.get(3),rows.get(2)), 20));
+        CalibrationFit.Result result = CalibrationFit.fit(header, rows, 20);
+        CalibrationLink.Header before = header;
+        assert result.after < result.before && result.heldOut < result.before;
+        pose(mode, poses[0]);
+        save(before, result.pair);
+        assert header.revision > before.revision;
+        CalibrationLink.Header after = header;
+        int writes = Integer.parseInt(command("WRITES"));
+        save(after, result.pair);
+        assert Integer.parseInt(command("WRITES")) == writes;
+        begin(false, before, before.active);
+        pump();
+        assert error != null && header == null;
+        command("BOOT");
+        for (int i = 0; i < poses.length; i++) {
+            pose(mode, poses[i]);
+            begin(true, null, 0);
+            pump();
+            assert after.same(header) && snapshot != null : error;
+            assert rows.get(i).predict(result.pair) == (snapshot[3] >> 16);
+        }
+        rejected(() -> CalibrationFit.fit(header, rows, 20));
+        System.out.println("Synthetic " + after.describe() + "\n" + result.summary());
+        return after;
+    }
+
+    private void rejectOldSixFixture() throws IOException {
+        // Previously acceptable with the old low-pressure term. Under the new
+        // directional model these labels fail held-out validation. Never write them.
+        String[] data = {"880 4830 234 170", "1500 4000 292 210",
+                "1500 5000 292 210", "1500 6000 322 209"};
+        ArrayList<CalibrationFit.Sample> rows = new ArrayList<>();
+        String writes = command("WRITES");
+        for (int i = 0; i < data.length; ++i) {
+            pose(6, data[i]);
+            begin(true, null, 0);
+            pump();
+            assert snapshot != null && error == null;
+            rows.add(new CalibrationFit.Sample(header, snapshot, PAYLOAD[i], 20, 0));
+        }
+        rejected(() -> CalibrationFit.fit(header, rows, 20));
+        assert command("WRITES").equals(writes);
+        System.out.println("old six-section synthetic labels rejected without writing: PASS");
+    }
+
+    private void errors() throws IOException {
+        pose(5, POSES[0][0]);
+        assert command("2317100000000000").startsWith("80"); // no pushrod driver
+        assert command("2317100001000000").startsWith("80");
+        assert command("2331200001020304").startsWith("80");
+        assert command("2332200001020304").startsWith("80");
+        assert command("2310100173617665").startsWith("80");
+        assert command("231110006c6f6164").startsWith("80");
+        assert command("231110016c6f6164").startsWith("60");
+        pose(5, POSES[0][0]);
+        assert command("2328200101000000").startsWith("60");
+        assert read().arm == 5;
+        assert command("23d6200001020304").startsWith("80");
+        sendOk = false;
+        begin(false, null, 0);
+        assert error != null && !link.busy();
+        sendOk = true;
+        begin(false, null, 0);
+        byte[] first = exchange();
+        link.receive(new byte[7], time);
+        link.receive(new byte[8], time);
+        assert link.busy() && pending == null;
+        first[4] ^= 1;
+        receive(first);
+        assert error != null && !link.busy();
+        begin(false, null, 0);
+        receive(exchange());
+        byte[] wrong = exchange();
+        wrong[5] ^= 1;
+        receive(wrong);
+        pump();
+        assert error != null && header == null;
+        begin(false, null, 0);
+        exchange();
+        link.tick(time += 1000);
+        assert error != null && !link.busy();
+        begin(false, null, 0);
+        exchange();
+        link.section(1, time);
+        assert !link.busy() && error != null;
+        begin(false, null, 0);
+        exchange();
+        link.stop();
+        assert !link.busy() && error != null;
+        command("WAIT 400");
+        begin(true, null, 0);
+        pump();
+        assert error != null && snapshot == null;
+        command("FAULT");
+        begin(true, null, 0);
+        pump();
+        assert error != null && snapshot == null;
+        for (String s : new String[]{"NaN","1.001","1e2","-1","∞","","9999","1,00","."})
+            rejected(() -> CalibrationFit.hundredths(s,0,1200));
+        assert CalibrationFit.hundredths(" 0.2 ",1,100) == 20;
+        assert CalibrationFit.supported(6,2128,8000) && !CalibrationFit.supported(6,2129,8000);
+        assert !CalibrationFit.supported(5,3380,7501) && !CalibrationFit.supported(0,880,4800);
+        int base = 895 | (-42 << 16);
+        int[] h = {CalibrationLink.PROFILE, 1, 2, 3, 4, 24, 0, base, 0, 0, base};
+        assert new CalibrationLink.Header(5, h).active == base;
+        h[0] = 0x4a540201;
+        rejected(() -> new CalibrationLink.Header(5, h));
+        h[0] = 0x4a540202;
+        rejected(() -> new CalibrationLink.Header(5, h));
+        h[0] = CalibrationLink.PROFILE;
+        h[7] = h[10] = 867 | (-44 << 16);
+        rejected(() -> new CalibrationLink.Header(5, h));
+        h[7] = h[10] = base;
+        for (int bad : new int[] {0, 25, 56, 248, 0x10018}) {
+            h[5] = bad;
+            rejected(() -> new CalibrationLink.Header(6, h));
+        }
+        for (int pressure = 0; pressure <= 4000; ++pressure)
+            assert CalibrationFit.factoryAd(pressure) == 576 + pressure * 72 / 125;
+        System.out.println("invalid values, wrong arm, old writes/profile, AD, CRC, timeout, exit, stale sample: PASS");
+    }
+
+    private void verifyRecovery(CalibrationLink.Header five, CalibrationLink.Header six) throws IOException {
+        pose(5, POSES[0][0]);
+        assert read().same(five);
+        int before = Integer.parseInt(command("WRITES"));
+        assert command("2310200120000000").startsWith("60"); // same boom, different duty
+        pose(5, POSES[0][0]);
+        CalibrationLink.Header otherDuty = read();
+        assert otherDuty.active == five.defaults && otherDuty.stored == five.active;
+        assert otherDuty.storedDuty == 24 && otherDuty.duty == 32;
+        begin(false, five, five.defaults);
+        pump();
+        assert error != null && header == null && Integer.parseInt(command("WRITES")) == before;
+        assert command("2310200118000000").startsWith("60");
+        pose(5, POSES[0][0]);
+        assert read().same(five);
+        begin(false, five, five.defaults);
+        while ((pending[3] & 255) != 0x21) receive(exchange());
+        exchange(); // successful controller commit, lost acknowledgement
+        link.tick(time += 1000);
+        assert error.contains("未确认") && header == null;
+        command("BOOT");
+        pose(5, POSES[0][0]);
+        assert read().saved(five.defaults);
+        pose(6, POSES[1][0]);
+        assert read().same(six);
+        begin(false, six, six.defaults);
+        while ((pending[3] & 255) != 0x21) receive(exchange());
+        receive(exchange());
+        byte[] ack = exchange();
+        receive(ack);
+        byte[] modifiedRead = exchange();
+        modifiedRead[4] ^= 1;
+        receive(modifiedRead);
+        pump();
+        assert error.contains("未确认") && header == null;
+        assert read().saved(six.defaults);
+        command("FAIL");
+        begin(false, header, six.active);
+        pump();
+        assert error != null && header == null;
+        command("BOOT");
+        pose(6, POSES[1][0]);
+        assert read().saved(six.defaults);
+        command("CORRUPT");
+        begin(false, null, 0);
+        pump();
+        assert error != null && header == null;
+        System.out.println("drop commit ACK, tampered post-read, rollback, write failure, corrupt flash: PASS");
+    }
+
+    public static void main(String[] args) throws Exception {
+        CalibrationIntegration t = new CalibrationIntegration(args[0]);
+        try {
+            t.errors();
+            t.rejectOldSixFixture();
+            CalibrationLink.Header five = t.calibrate(5), six = t.calibrate(6);
+            t.verifyRecovery(five, six);
+            System.out.println("Java <-> C request/reply pairs: " + t.count);
+        } finally {
+            t.output.close();
+            t.input.close();
+            if (t.process.waitFor() != 0) throw new AssertionError("bridge exited abnormally");
+        }
+    }
+}
