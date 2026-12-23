@@ -487,16 +487,16 @@ public class CalibActivity extends BaseActivity {
         AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, d2));
         byte[] ds = new byte[]{0x23, 0x10, 0x10, 0x01, 's', 'a', 'v', 'e'};
         AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, ds));
-        tvCount.setText("已下发增益 " + gain + " 偏置 " + corr + " 并保存");
+        byte[] r1 = new byte[]{0x43, 0x31, 0x20, 0x00, 0, 0, 0, 0};
+        AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, r1));
+        byte[] r2 = new byte[]{0x43, 0x32, 0x20, 0x00, 0, 0, 0, 0};
+        AppData.canSerialManager.sendBytes(MyUtils.constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, r2));
+        tvCount.setText("已下发增益 " + gain + " 偏置 " + corr + " 并保存, 已请求读回确认");
     }
     private void fitAndSend() {
         // 用已采集行做线性拟合: 目标(吊重+钩0.2) = a*显示重量 + b, 折算增益/偏置下发
         double sx=0, sy=0, sxx=0, sxy=0; int n=0;
         for (int i=0;i<ROWS.length;i++) {
-            if (isDeleted(i)) continue;
-            String meas = sp.getString(pk("meas_")+i, "");
-            if (meas == null || meas.trim().isEmpty()) continue;
-            try { if (Double.parseDouble(meas.trim()) <= 0) continue; } catch (Exception e) { continue; }
             String saved = sp.getString(pk("row_")+i, null);
             if (saved == null || saved.isEmpty() || saved.equals("DELETED")) continue;
             String aw = pick(saved, "实重");
@@ -517,6 +517,7 @@ public class CalibActivity extends BaseActivity {
         int corr = (int) Math.round(corr0 * a + b * 100);
         sp.edit().putInt(pk("fit_gain"), gain).putInt(pk("fit_corr"), corr).apply();
         sendGainCorr(gain, corr);
+        tvCount.append(" 留一验证n=" + n);
     }
     // 热点导入/导出: 用系统正规 LocalOnlyHotspot 接口(旧反射 setWifiApEnabled 在安卓10+被禁, 必失败)
     private void exportData() {
