@@ -36,19 +36,30 @@ final class ModelPicker {
     void choose() {
         close();
         ArrayList<String> rows = new ArrayList<>();
-        rows.add("JTC12H6B-1 / C-1 · 现有标定");
+        rows.add("JTC12H6B-1 / C-1 · 现有标定 210/160 mm");
+        for (StructureTemplate t : StructureTemplate.LIBRARY) rows.add(t.label);
         for (Object item : new TreeMap<>(catalog.getAll()).values())
             if (item instanceof String) rows.add((String)item);
         String[] labels = new String[rows.size()];
         labels[0] = rows.get(0);
         for (int i = 1; i < labels.length; i++) {
+            if (i <= StructureTemplate.LIBRARY.length) {
+                labels[i] = rows.get(i)+" · 结构模板";
+                continue;
+            }
             String[] f = rows.get(i).split(",");
             labels[i] = f.length == 14 ? f[0]+" · "+f[1]+" · 采集草稿" : "损坏的草稿";
         }
         dialog = new AlertDialog.Builder(owner).setTitle("选择标定车型（不切换运行输出）")
                 .setItems(labels, (d,i) -> {
                     if (i == 0) { close(); builtin.run(); }
-                    else form(rows.get(i));
+                    else if (i <= StructureTemplate.LIBRARY.length) {
+                        StructureTemplate t = StructureTemplate.LIBRARY[i-1];
+                        dialog = new AlertDialog.Builder(owner).setTitle(t.label).setMessage(t.details)
+                                .setNegativeButton("返回车型", (a,b) -> choose())
+                                .setPositiveButton("创建采集草稿", (a,b) -> form(null,null,t))
+                                .setCancelable(false).show();
+                    } else form(rows.get(i));
                 }).setPositiveButton("新增车型", (d,i) -> form(null))
                 .setNegativeButton("退出", (d,i) -> owner.finish())
                 .setCancelable(false).show();
@@ -67,8 +78,13 @@ final class ModelPicker {
     private void form(String saved) { form(saved, null); }
 
     private void form(String saved, String source) {
+        form(saved, source, null);
+    }
+
+    private void form(String saved, String source, StructureTemplate template) {
         close();
         String[] old = saved == null ? new String[14] : saved.split(",", -1);
+        if (template != null) old = template.draft.split(",", -1);
         if (source != null) {
             old = source.split(",", -1);
             if (old.length == 14) { old[0] = ""; old[1] = ""; }
@@ -99,8 +115,10 @@ final class ModelPicker {
         AlertDialog.Builder builder = new AlertDialog.Builder(owner);
         if (saved != null) {
             builder.setNeutralButton("复制为新车型", (d,i) -> form(null,saved));
+        } else if (template != null) {
+            info.append("\n"+template.label+" · 请核对缸数和接线，修改参数只影响新草稿。");
         } else if (source == null) {
-            builder.setNeutralButton("参考 JTC12", (d,i) ->
+            builder.setNeutralButton("参考现有 210/160", (d,i) ->
                     form(null,",,210,160,1,26,24,43,18,36,17,16,11,33"));
         } else {
             info.append("\n已复制参数，请逐路核对，未确认的步号请清空。");
