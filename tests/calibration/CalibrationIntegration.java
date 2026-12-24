@@ -189,7 +189,8 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
         assert command("231110006c6f6164").startsWith("80");
         assert command("231110016c6f6164").startsWith("60");
         pose(5, POSES[0][0]);
-        assert command("2328200101000000").startsWith("60");
+        assert command("2328200101000000").equals("8028200102000106");
+        assert command("4f28200100000000").equals("6028200100000000");
         assert read().arm == 5;
         assert command("23d6200001020304").startsWith("80");
         sendOk = false;
