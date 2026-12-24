@@ -15,13 +15,19 @@ final class StructureTemplate {
             "T/U0.613 V/W0.33 Y/Z0.009\n副臂栏空白，接线未确认。";
 
     static final StructureTemplate[] LIBRARY = {
-        new StructureTemplate("JTC12H6B",210,170,"0.3953",H6B,"26,24,43,18,36,17,16,11,33"),
-        new StructureTemplate("JTC12H5C-1 简化缸",200,160,"0.38",H5C,",,,,,,,,"),
-        new StructureTemplate("JTC12H5C-1 正常缸",210,160,"0.381",H5C,",,,,,,,,")
+        new StructureTemplate(1,"JTC12H6B",210,170,"0.3953",H6B,"26,24,43,18,36,17,16,11,33"),
+        new StructureTemplate(2,"JTC12H5C-1 简化缸",200,160,"0.38",H5C,",,,,,,,,"),
+        new StructureTemplate(3,"JTC12H5C-1 正常缸",210,160,"0.381",H5C,",,,,,,,,")
     };
 
     final String label, details, draft;
-    private StructureTemplate(String name, int bore, int rod, String mass, String body, String pins) {
+    final int code;
+    static StructureTemplate find(int code) {
+        for (StructureTemplate t : LIBRARY) if (t.code == code) return t;
+        return null;
+    }
+    private StructureTemplate(int code, String name, int bore, int rod, String mass, String body, String pins) {
+        this.code = code;
         label = name+" · "+bore+"/"+rod+" mm";
         details = "照片转录 2026-12-24 · 仅供采集\n"+COMMON+"\n油缸重 "+mass+" t\n"+body;
         // 留空单车编号及并联缸数，由现场确认。未知输出留空。

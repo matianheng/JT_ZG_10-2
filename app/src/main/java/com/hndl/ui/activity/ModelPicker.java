@@ -36,7 +36,7 @@ final class ModelPicker {
     void choose() {
         close();
         ArrayList<String> rows = new ArrayList<>();
-        rows.add("JTC12H6B-1 / C-1 · 现有标定 210/160 mm");
+        rows.add("JTC12H6C-1 · 当前实车 210/160 mm");
         for (StructureTemplate t : StructureTemplate.LIBRARY) rows.add(t.label);
         for (Object item : new TreeMap<>(catalog.getAll()).values())
             if (item instanceof String) rows.add((String)item);
@@ -78,13 +78,20 @@ final class ModelPicker {
     private void form(String saved) { form(saved, null); }
 
     private void form(String saved, String source) {
-        form(saved, source, null);
+        int code = saved == null ? 0 : catalog.getInt("profile_"+saved.split(",",-1)[0],0);
+        StructureTemplate t = StructureTemplate.find(code);
+        if (code != 0 && t == null) {
+            Toast.makeText(owner,"结构模板缺失",Toast.LENGTH_LONG).show();
+            choose();
+            return;
+        }
+        form(saved, source, t);
     }
 
     private void form(String saved, String source, StructureTemplate template) {
         close();
         String[] old = saved == null ? new String[14] : saved.split(",", -1);
-        if (template != null) old = template.draft.split(",", -1);
+        if (template != null && saved == null) old = template.draft.split(",", -1);
         if (source != null) {
             old = source.split(",", -1);
             if (old.length == 14) { old[0] = ""; old[1] = ""; }
@@ -98,6 +105,9 @@ final class ModelPicker {
         TextView info = new TextView(owner);
         info.setText("仅台架采集，运行输出仍用原接线。压力沿用现有换算。\n"+
                 "按控制器 kPins 步号填写，非插头号。空白为未知。6、7、12、15 保留。");
+        if (template != null) info.append("\n"+template.label+"\n"+template.details+
+                "\n原始含钩重试算，不用于作业。"+(template.code == 1 ? "重心按端点插值。" : "仅五节。"));
+        else info.append("\n未绑定结构模板，仅采集推力。");
         box.addView(info);
         String[] labels = ("编号 车型名 缸径mm 杆径mm 并联同规格缸数 "+OUTPUTS).split(" ");
         EditText[] fields = new EditText[14];
@@ -106,7 +116,7 @@ final class ModelPicker {
             label.setText(labels[i]);
             box.addView(label);
             fields[i] = field(box, i < 5 ? "必填" : "输出步号 1–45", old[i], i != 1);
-            fields[i].setEnabled(saved == null);
+            fields[i].setEnabled(saved == null && (template == null || (i != 2 && i != 3)));
         }
         EditText kg = field(box,"砝码 kg，不含钩，空钩填 0","",true);
         TextView result = new TextView(owner);
@@ -114,7 +124,7 @@ final class ModelPicker {
         box.addView(result);
         AlertDialog.Builder builder = new AlertDialog.Builder(owner);
         if (saved != null) {
-            builder.setNeutralButton("复制为新车型", (d,i) -> form(null,saved));
+            builder.setNeutralButton("复制为新车型", (d,i) -> form(null,saved,template));
         } else if (template != null) {
             info.append("\n"+template.label+" · 请核对缸数和接线，修改参数只影响新草稿。");
         } else if (source == null) {
@@ -138,12 +148,14 @@ final class ModelPicker {
                     n[i] = i >= 5 && val.isEmpty() ? 0 : Integer.parseInt(val);
                 }
                 int[] profile = ModelLink.profile(n[0],n[2],n[3],n[4],java.util.Arrays.copyOfRange(n,5,14));
+                int code = template == null ? 0 : template.code;
+                profile[2] |= code << 8;
                 StringBuilder row = new StringBuilder().append(n[0]).append(',').append(name);
                 for (int i = 2; i < 14; i++) row.append(',').append(n[i]);
                 if (saved == null) {
                     String key = Integer.toString(n[0]);
                     if (catalog.contains(key)) throw new IllegalArgumentException("编号已存在");
-                    if (!catalog.edit().putString(key,row.toString()).commit())
+                    if (!catalog.edit().putString(key,row.toString()).putInt("profile_"+key,code).commit())
                         throw new IllegalArgumentException("本机保存失败");
                     form(row.toString());
                     return;
@@ -172,15 +184,21 @@ final class ModelPicker {
         String uid = String.format(java.util.Locale.ROOT,"%08X%08X%08X",s[7],s[8],s[9]);
         File dir = owner.getExternalFilesDir(null);
         if (dir == null) return "存储不可用，未采集";
-        File f = new File(dir,"model_"+s[1]+"_"+uid+"_"+s[13]+".csv");
+        int code = s[3] >>> 8;
+        boolean trial = code != 0;
+        String raw = !trial || s[19] == Integer.MIN_VALUE ? "" :
+                String.format(java.util.Locale.ROOT,"%.2f",s[19]/100.0);
+        File f = new File(dir,(trial ? "trial_"+code+"_" : "model_")+s[1]+"_"+uid+"_"+s[13]+".csv");
         String line = System.currentTimeMillis()+","+row+","+uid+","+s[10]+","+s[11]+","+s[12]+","+
                 s[13]+","+s[14]+","+s[15]+","+(s[16]&65535)+","+(s[16]>>>16)+","+
-                (s[17]&65535)+","+(s[17]>>>16)+","+s[18]+","+kg+"\n";
+                (s[17]&65535)+","+(s[17]>>>16)+","+s[18]+","+kg+
+                (trial ? ","+StructureTemplate.find(code).label+","+raw : "")+"\n";
         try (FileOutputStream out = new FileOutputStream(f,true)) {
-            if (f.length() == 0) out.write(("\uFEFF"+HEADER).getBytes("UTF-8"));
+            if (f.length() == 0) out.write(("\uFEFF"+(trial ? HEADER.trim()+",结构模板,原始含钩试算t\n" : HEADER)).getBytes("UTF-8"));
             out.write(line.getBytes("UTF-8"));
             out.getFD().sync();
         } catch (IOException | SecurityException e) { return "写入未确认，请检查 CSV"; }
-        return s[13]+"节 · 单缸大腔 "+s[11]+" / 小腔 "+s[12]+" mm²，合力 "+s[18]+" N\n"+f;
+        return s[13]+"节 · 单缸大腔 "+s[11]+" / 小腔 "+s[12]+" mm²，合力 "+s[18]+" N\n"+
+                (trial ? (raw.isEmpty() ? "工况不适用，未试算" : "台架原始含钩试算 "+raw+" t")+"\n" : "")+f;
     }
 }

@@ -185,7 +185,7 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         canSerialManager.sendBytes(constructSerialData((byte) 0x35, 0x01, data));
         // 直进首页: 补原 Splash/Confirm 初始化
         AppData.getInstance().modelType = MMKVUtils.getInstance().decodeInt("modelType");
-        if (AppData.getInstance().modelType == 0) AppData.getInstance().modelType = 32; // JTC12H6B-I, 显示五六节图标
+        if (AppData.getInstance().modelType == 0) AppData.getInstance().modelType = 32; // JTC12H6C-1, 显示五六节图标
         AppData.getInstance().workHours = MMKVUtils.getInstance().decodeInt("workHours");
         AppData.isCanData = true;
         isConfirm = true;

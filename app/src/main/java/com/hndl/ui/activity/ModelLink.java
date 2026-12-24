@@ -6,7 +6,7 @@ import java.util.zip.CRC32;
 final class ModelLink {
     interface Result { void finish(int[] sample, String error); }
     private final CalibrationLink.Transport io;
-    private final int[] w = new int[20];
+    private int[] w;
     private Result listener;
     private long start;
     private int step;
@@ -33,6 +33,7 @@ final class ModelLink {
 
     void begin(int[] profile, int nonce, long now, Result result) {
         if (listener != null || profile.length != 6 || nonce == 0) throw new IllegalStateException();
+        w = new int[(profile[2] >>> 8) == 0 ? 20 : 21];
         w[0] = nonce;
         System.arraycopy(profile, 0, w, 1, 6);
         listener = result;
@@ -70,7 +71,7 @@ final class ModelLink {
         w[step++] = v;
         if (step < w.length) { send(); return; }
         CRC32 crc = new CRC32();
-        for (int i = 0; i < 19; i++) CalibrationLink.word(crc, w[i]);
+        for (int i = 0; i < w.length-1; i++) CalibrationLink.word(crc, w[i]);
         if ((int)crc.getValue() != v || (w[7]|w[8]|w[9]) == 0 ||
                 (w[7]&w[8]&w[9]) == -1 || (w[13] != 5 && w[13] != 6))
             end("车型快照校验失败");

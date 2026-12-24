@@ -53,7 +53,7 @@ public class DifferenceData {
             case 29:
                 return "JTC16H6A";
             case 32:
-                return "JTC12H6B-I";
+                return "JTC12H6C-1";
             case 36:
                 return "JTC12H5B-I";
             default:

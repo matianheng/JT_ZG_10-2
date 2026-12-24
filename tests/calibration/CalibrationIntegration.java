@@ -334,6 +334,49 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
             assert s[12] == (test == 0 ? 14530 : 11310);
             assert s[18] == ((s[17]&65535)*s[11] - (s[17]>>>16)*s[12])*2/100;
         }
+        // New template protocol, alternating with legacy drafts. No coefficient writes.
+        String before = command("WRITES");
+        int[] weights = new int[4];
+        int[] codes = {0,1,2,3,0,4,2,1,1,1,1,1,1,1,1,2,3};
+        for (int k = 1; k < codes.length; ++k) {
+            int code = codes[k];
+            int section = k == 6 || k == 7 ? 6 : 5;
+            int len = k == 7 ? 4000 : k == 8 ? 3377 : 1500;
+            command("POSE "+section+" "+len+" 6000 "+(k >= 14 ? 350 : 235)+" 210");
+            int[] p = ModelLink.profile(200, code == 2 ? 200 : 210,
+                    code == 1 && k != 9 ? 170 : 160, 1, pins);
+            p[2] |= code << 8;
+            snapshot = null;
+            error = null;
+            model.begin(p,++token,time,(data,why) -> { snapshot=data; error=why; });
+            while (pending != null) {
+                byte[] d = exchange();
+                if (k == 10 && d[3] == 19) d[4] ^= 1;
+                model.receive(d,time+=10);
+            }
+            if (k == 5 || k == 9 || k == 10) {
+                assert snapshot == null && error != null;
+                continue;
+            }
+            assert snapshot != null : error;
+            if (k == 4) { assert snapshot.length == 20; continue; }
+            assert snapshot.length == 21;
+            int raw = snapshot[19];
+            if (k == 6 || k == 8) { assert raw == Integer.MIN_VALUE; continue; }
+            assert raw != Integer.MIN_VALUE;
+            if (k <= 3 || k >= 14) weights[code] = raw;
+            if (k >= 11 && k <= 13) assert raw == weights[1];
+            // Independent floating-point check of signed gross load, including hinge projection.
+            double cg = code == 1 ? (section == 6 ? 15.41 : 4.46+6.2*(14.8-4.46)/24.96)
+                                  : 6.494+0.88*(8.485-6.494)/5.22;
+            double x = 2.45, y = 4.9*Math.sin(Math.PI/3);
+            double lever = (x*0.8+y*1.8)/Math.hypot(x-1.8,y+0.8);
+            double gross = (snapshot[18]*lever/9800 - (code == 1 ? 4.756 : 4.446)*cg*0.5)/(len*0.005);
+            assert Math.abs(gross - raw/100.0) < 0.05 : gross+" vs "+raw;
+        }
+        assert weights[1] != weights[2] && weights[2] != weights[3] : Arrays.toString(weights);
+        assert before.equals(command("WRITES"));
+        System.out.println("template weights (synthetic 0.01t), legacy, domain, CRC: "+Arrays.toString(weights));
         System.out.println("model snapshots, geometry, pins, CRC, timeout: PASS");
     }
 

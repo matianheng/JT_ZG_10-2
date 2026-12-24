@@ -372,7 +372,7 @@ public class CalibActivity extends BaseActivity {
         diagram.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 560));
         rowsBox.addView(diagram);
         TextView tvStruct = new TextView(this); tvStruct.setTextSize(17); tvStruct.setTextColor(Color.rgb(148,163,184));
-        tvStruct.setText("结构参数（本屏记录，仅钩重参与融合）");
+        tvStruct.setText("JTC12H6C-1 · 结构参数（本屏记录，仅钩重参与融合）");
         rowsBox.addView(tvStruct);
         String[][] structDefs = {{"基本臂重t","4.809"},{"钩重t","0.2"},{"油缸活塞径cm","21"},{"油缸轴径cm","16"},
             {"油缸大腔cm²","346.36"},{"油缸小腔cm²","145.30"},{"油缸重t","0.381"},{"最大压力bar","270"},
@@ -471,6 +471,7 @@ public class CalibActivity extends BaseActivity {
         for (int d : delStack()) sb.append("DELETED,").append(d).append("\n");
         for (String k : sp.getAll().keySet()) if (k.startsWith("struct_"))
             sb.append("STRUCT,").append(k).append(",").append(sp.getString(k,"")).append("\n");
+        sb.append("MODEL,JTC12H6C-1\n");
         return sb.toString();
     }
     private Button action(LinearLayout parent, String label, View.OnClickListener click) {
@@ -1110,6 +1111,11 @@ public class CalibActivity extends BaseActivity {
     }
     private int importCsvText(String text) {
         if (pending || isFinishing() || isDestroyed()) return 0;
+        for (String line : text.split("\n")) {
+            String tag = line.trim();
+            if (tag.startsWith("d=")) tag = tag.substring(2);
+            if (tag.startsWith("MODEL,") && !tag.equals("MODEL,JTC12H6C-1")) return 0;
+        }
         int cnt = 0; java.util.ArrayList<Integer> impDel = new java.util.ArrayList<>();
         boolean hasDel = false;
         for (String line : text.split("\n")) {
