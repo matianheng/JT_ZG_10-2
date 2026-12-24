@@ -353,6 +353,7 @@ public class CalibActivity extends BaseActivity {
         LinearLayout actions = new LinearLayout(this);
         tvArm = makeCell(0.85f);
         actions.addView(tvArm);
+        action(actions, "车型", v -> { if (!pending) selectModel(); });
         btnEmpty = action(actions, "定位空钩", v -> findEmpty());
         btnRead = action(actions, "读回校验", v -> transfer(link.currentArm(now()), false, null, 0,
                 (h, unused) -> readBack(h)));
@@ -484,6 +485,23 @@ public class CalibActivity extends BaseActivity {
     private final Handler ui = new Handler(android.os.Looper.getMainLooper());
     private final CalibrationLink link = new CalibrationLink(frame ->
             AppData.canSerialManager.sendBytes(constructSerialData((byte)0x35, 0x600 + AppData.nodeID, frame)));
+    private final ModelLink models = new ModelLink(frame ->
+            AppData.canSerialManager.sendBytes(constructSerialData((byte)0x35, 0x600 + AppData.nodeID, frame)));
+    private ModelPicker picker;
+    private boolean selected;
+
+    private void selectModel() {
+        selected = false;
+        lastHeader = null;
+        updateButtons();
+        if (picker == null) picker = new ModelPicker(this, models, () -> {
+            selected = true;
+            visibleArm = -1;
+            showArm();
+        });
+        picker.choose();
+    }
+
     private TextView tvCalState, tvArm;
     private Button btnEmpty, btnRead, btnFit, btnRollback;
     private volatile boolean foreground;
@@ -514,6 +532,11 @@ public class CalibActivity extends BaseActivity {
     }
 
     @Override public void getCanData_584(byte[] d) {
+        if (foreground && d != null && d.length == 8 && d[1] == (byte)0xd4 && d[2] == 32) {
+            byte[] reply = d.clone();
+            ui.post(() -> { if (foreground && !selected) models.receive(reply, now()); });
+            return;
+        }
         if (!foreground || d == null || d.length != 8 || d[2] != 0x20 ||
                 (d[1] != (byte)0xd5 && d[1] != (byte)0xd6)) return;
         byte[] frame = d.clone();
@@ -543,7 +566,7 @@ public class CalibActivity extends BaseActivity {
                     "臂节变化或信号中断，请重新读回", true);
         updateButtons();
         // One diagnostic session per confirmed arm. Never retry a save automatically.
-        if (foreground && arm > 0 && !pending) {
+        if (selected && foreground && arm > 0 && !pending) {
             if ((unsupportedArms & (1 << arm)) != 0) showUnsupported(arm);
             else transfer(arm, false, null, 0, (h, unused) -> readBack(h));
         }
@@ -560,7 +583,7 @@ public class CalibActivity extends BaseActivity {
     }
 
     private void updateButtons() {
-        boolean enabled = visibleArm > 0 && !pending;
+        boolean enabled = selected && visibleArm > 0 && !pending;
         btnRead.setEnabled(enabled);
         btnFit.setEnabled(enabled && verifiedArm());
         btnRollback.setEnabled(enabled && verifiedArm());
@@ -570,6 +593,7 @@ public class CalibActivity extends BaseActivity {
     private final Runnable live = new Runnable() {
         @Override public void run() {
             if (!foreground) return;
+            models.tick(now());
             link.tick(now());
             showArm();
             long last = Math.min(Math.min(lengthAt, angleAt), Math.min(pressureAt, weightAt));
@@ -586,11 +610,13 @@ public class CalibActivity extends BaseActivity {
         super.onResume();
         unsupportedArms = 0;
         foreground = true;
+        if (!selected) selectModel();
         ui.post(live);
     }
 
     @Override protected void onPause() {
         foreground = false;
+        if (picker != null) picker.close();
         ui.removeCallbacksAndMessages(null);
         link.stop();
         showArm();
@@ -601,7 +627,7 @@ public class CalibActivity extends BaseActivity {
 
     private void transfer(int arm, boolean capture, CalibrationLink.Header expected, int pair,
                           Completion onSuccess) {
-        if (!foreground || pending) return;
+        if (!selected || !foreground || pending) return;
         if ((capture || expected != null) && !verifiedArm()) {
             state("请先点读回校验，确认当前臂节支持分臂标定", true);
             return;
