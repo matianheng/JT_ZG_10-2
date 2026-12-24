@@ -306,9 +306,40 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
         System.out.println("drop commit ACK, tampered post-read, rollback, write failure, corrupt flash: PASS");
     }
 
+    private void models() throws IOException {
+        command("BOOT");
+        command("POSE 6 880 4830 235 210");
+        ModelLink model = new ModelLink(d -> { pending = d; return true; });
+        int[] pins = {26,24,43,18,36,17,16,11,33};
+        for (int test = 0; test < 7; test++) {
+            int[] p = ModelLink.profile(101, test == 0 ? 210 : 200, 160, 2, pins);
+            if (test == 2) p[3] = 6;
+            if (test == 3) p[3] = 257;
+            if (test == 4) p[1] = 160 | 160<<16;
+            snapshot = null;
+            error = null;
+            model.begin(p, ++token, time, (data, why) -> { snapshot = data; error = why; });
+            if (test == 6) { pending = null; model.tick(time+4500); }
+            while (pending != null) {
+                byte[] reply = exchange();
+                if (test == 5 && reply[3] == 18) reply[4] ^= 1;
+                model.receive(reply, time += 10);
+            }
+            if (test >= 2) { assert snapshot == null && error != null; continue; }
+            assert snapshot != null : error;
+            int[] s = snapshot;
+            assert s[10] == 32 && s[13] == 6 && s[14] == 880 && s[15] == 4830;
+            assert s[11] == (test == 0 ? 34636 : 31416);
+            assert s[12] == (test == 0 ? 14530 : 11310);
+            assert s[18] == ((s[17]&65535)*s[11] - (s[17]>>>16)*s[12])*2/100;
+        }
+        System.out.println("model snapshots, geometry, pins, CRC, timeout: PASS");
+    }
+
     public static void main(String[] args) throws Exception {
         CalibrationIntegration t = new CalibrationIntegration(args[0]);
         try {
+            t.models();
             t.errors();
             t.rejectOldSixFixture();
             CalibrationLink.Header five = t.calibrate(5), six = t.calibrate(6);
