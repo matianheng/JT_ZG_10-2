@@ -489,6 +489,7 @@ public class CalibActivity extends BaseActivity {
     private volatile boolean foreground;
     private volatile boolean pending;
     private int visibleArm = -1;
+    private int unsupportedArms;
     private CalibrationLink.Header lastHeader;
     private boolean unconfirmed;
     private int token = (int)System.nanoTime();
@@ -502,6 +503,11 @@ public class CalibActivity extends BaseActivity {
         final long time = now();
         ui.post(() -> {
             if (!foreground) return;
+            // A gap can span two heartbeats without the UI timer running.
+            if (link.currentArm(time) == 0 && visibleArm > 0) {
+                link.stop();
+                showArm();
+            }
             link.section(state, time);
             showArm();
         });
@@ -536,13 +542,28 @@ public class CalibActivity extends BaseActivity {
             state(unconfirmed ? "保存未确认，臂节变化或信号中断，请恢复后读回" :
                     "臂节变化或信号中断，请重新读回", true);
         updateButtons();
+        // One diagnostic session per confirmed arm. Never retry a save automatically.
+        if (foreground && arm > 0 && !pending) {
+            if ((unsupportedArms & (1 << arm)) != 0) showUnsupported(arm);
+            else transfer(arm, false, null, 0, (h, unused) -> readBack(h));
+        }
+    }
+
+    private void showUnsupported(int arm) {
+        state(arm + "节接口 0x20D" + arm +
+                " 不存在，请核对固件版本后点读回校验（0x06020000）", true);
+    }
+
+    private boolean verifiedArm() {
+        return lastHeader != null && lastHeader.arm == visibleArm &&
+                visibleArm == link.currentArm(now());
     }
 
     private void updateButtons() {
         boolean enabled = visibleArm > 0 && !pending;
         btnRead.setEnabled(enabled);
-        btnFit.setEnabled(enabled);
-        btnRollback.setEnabled(enabled);
+        btnFit.setEnabled(enabled && verifiedArm());
+        btnRollback.setEnabled(enabled && verifiedArm());
         btnEmpty.setEnabled(enabled);
     }
 
@@ -563,6 +584,7 @@ public class CalibActivity extends BaseActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        unsupportedArms = 0;
         foreground = true;
         ui.post(live);
     }
@@ -580,6 +602,10 @@ public class CalibActivity extends BaseActivity {
     private void transfer(int arm, boolean capture, CalibrationLink.Header expected, int pair,
                           Completion onSuccess) {
         if (!foreground || pending) return;
+        if ((capture || expected != null) && !verifiedArm()) {
+            state("请先点读回校验，确认当前臂节支持分臂标定", true);
+            return;
+        }
         pending = true;
         updateButtons();
         state(expected != null ? "核对原值、提交并读回中…" :
@@ -589,11 +615,16 @@ public class CalibActivity extends BaseActivity {
         link.begin(arm, capture, expected, pair, token, now(), new CalibrationLink.Listener() {
             public void failed(String why) {
                 if (expected != null) unconfirmed = true;
+                boolean unsupported = arm == visibleArm && why.contains("0x06020000");
+                if (unsupported) unsupportedArms |= 1 << arm;
+                if (!capture || unsupported) lastHeader = null;
                 pending = false;
                 updateButtons();
-                state(why, true);
+                if (unsupported && expected == null) showUnsupported(arm);
+                else state(why, true);
             }
             public void done(CalibrationLink.Header h, int[] snapshot) {
+                unsupportedArms &= ~(1 << h.arm);
                 lastHeader = h;
                 pending = false;
                 updateButtons();
