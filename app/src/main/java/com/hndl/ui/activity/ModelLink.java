@@ -36,6 +36,10 @@ final class ModelLink {
         w = new int[(profile[2] >>> 8) == 0 ? 20 : 21];
         w[0] = nonce;
         System.arraycopy(profile, 0, w, 1, 6);
+        // The on-disk template IDs stay stable. Require segmented CG on the two
+        // updated curves so older firmware cannot populate their new CSV files.
+        int code = w[3] >>> 8;
+        if (code == 1 || code == 4) w[3] |= 1 << 16;
         listener = result;
         start = now;
         step = 0;
@@ -66,7 +70,12 @@ final class ModelLink {
         if (listener == null || d.length != 8 || d[1] != (byte)0xd4 ||
                 d[2] != 32 || d[3] != step) return;
         int v = (d[4]&255) | (d[5]&255)<<8 | (d[6]&255)<<16 | d[7]<<24;
-        if (d[0] == (byte)0x80) { end("控制器拒绝 0x"+Integer.toHexString(v)); return; }
+        if (d[0] == (byte)0x80) {
+            String hint = v == 0x06090030 && (w[3] & (1 << 16)) != 0 ?
+                    "，请核对分段重心固件和模板参数" : "";
+            end("控制器拒绝 0x"+Integer.toHexString(v)+hint);
+            return;
+        }
         if (d[0] != 0x60 || (step < 7 && v != w[step])) { end("车型应答不符"); return; }
         w[step++] = v;
         if (step < w.length) { send(); return; }

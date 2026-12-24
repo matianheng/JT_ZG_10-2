@@ -367,7 +367,7 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
             if (k <= 3 || k >= 14) weights[code] = raw;
             if (k >= 11 && k <= 13) assert raw == weights[1];
             // Independent floating-point check of signed gross load, including hinge projection.
-            double cg = code == 1 ? (section == 6 ? 15.41 : 4.46+6.2*(14.8-4.46)/24.96)
+            double cg = code == 1 ? (section == 6 ? 15.41 : 6.58+1.21*(8.69-6.58)/4.99)
                                   : 6.494+0.88*(8.485-6.494)/5.22;
             double x = 2.45, y = 4.9*Math.sin(Math.PI/3);
             double lever = (x*0.8+y*1.8)/Math.hypot(x-1.8,y+0.8);
@@ -375,12 +375,43 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
             assert Math.abs(gross - raw/100.0) < 0.05 : gross+" vs "+raw;
         }
         assert weights[1] != weights[2] && weights[2] != weights[3] : Arrays.toString(weights);
+        for (int code = 1; code <= 4; code++) {
+            StructureTemplate t = StructureTemplate.find(code);
+            assert "1".equals(t.draft.split(",",-1)[4]);
+        }
+        assert StructureTemplate.find(2).label.startsWith("JTC12H5C-1A ");
+        assert StructureTemplate.find(3).label.startsWith("JTC12H5C-1 ");
+        assert StructureTemplate.find(1).details.contains("M0.79");
+        assert StructureTemplate.find(1).details.contains("0.4469");
+        int[] h6b = ModelLink.profile(202,210,170,1,pins);
+        h6b[2] |= 1 << 8;
+        int firstFive = 0;
+        for (int arm : new int[]{5,6,5}) {
+            command("POSE "+arm+" 3376 6000 350 210");
+            snapshot = null;
+            model.begin(h6b,++token,time,(data,why) -> { snapshot=data; error=why; });
+            while (pending != null) model.receive(exchange(),time+=10);
+            assert snapshot != null && snapshot[3] == 0x10101 && snapshot[13] == arm : error;
+            assert snapshot[11] == 34636 && snapshot[12] == 11938;
+            if (arm == 5) {
+                if (firstFive != 0) assert snapshot[19] == firstFive;
+                firstFive = snapshot[19];
+            } else {
+                double delta = 4.756*(14.8-13.38)/33.76;
+                assert Math.abs((snapshot[19]-firstFive)/100.0-delta) < 0.02;
+            }
+        }
+        h6b[2] = (1 << 8) | 2;
+        model.begin(h6b,++token,time,(data,why) -> { snapshot=data; error=why; });
+        while (pending != null) model.receive(exchange(),time+=10);
+        assert snapshot == null && error != null;
+        System.out.println("H6B 33.76m 5/6/5, template revisions, single-cylinder check: PASS");
         StructureTemplate ten = StructureTemplate.find(4);
         String[] fields = ten.draft.split(",",-1);
         assert fields.length == 14 && fields[1].equals("JTC10H5B");
         for (int i = 5; i < 14; i++) assert fields[i].isEmpty();
         assert ten.details.contains("0.4957") && !ten.details.contains("2.85");
-        for (int len : new int[]{869,870,2135,3400,3401,1500}) {
+        for (int len : new int[]{869,870,1376,1882,2135,2388,2894,3400,3401,1500}) {
             int section = len == 1500 ? 6 : 5;
             command("POSE "+section+" "+len+" 6000 350 210");
             int[] p = ModelLink.profile(201,Integer.parseInt(fields[2]),Integer.parseInt(fields[3]),1,new int[9]);
@@ -389,6 +420,7 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
             model.begin(p,++token,time,(data,why) -> { snapshot=data; error=why; });
             while (pending != null) model.receive(exchange(),time+=10);
             assert snapshot != null : error;
+            assert snapshot[3] == 0x10401;
             assert snapshot[11] == 25447 && snapshot[12] == 7775;
             if (section != 5 || len < 870 || len > 3400) {
                 assert snapshot[19] == Integer.MIN_VALUE;
@@ -396,7 +428,8 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
             }
             double x = 4.61*0.5, y = 4.61*Math.sin(Math.PI/3);
             double lever = (x*0.75+y*1.7)/Math.hypot(x-1.7,y+0.75);
-            double cg = 4.367+(len-870)*(12.271-4.367)/2530;
+            double cg = len == 870 ? 4.367 : len == 1376 ? 5.928 : len == 3400 ? 12.271 :
+                    7.514+(len-1882)*(10.685-7.514)/1012;
             double gross = (snapshot[18]*lever/9800 - 3.762*cg*0.5)/(len*0.005);
             assert Math.abs(gross-snapshot[19]/100.0) < 0.05 : gross+" vs "+snapshot[19];
         }

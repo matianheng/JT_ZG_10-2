@@ -94,7 +94,10 @@ final class ModelPicker {
         if (template != null && saved == null) old = template.draft.split(",", -1);
         if (source != null) {
             old = source.split(",", -1);
-            if (old.length == 14) { old[0] = ""; old[1] = ""; }
+            if (old.length == 14) {
+                old[0] = ""; old[1] = "";
+                if (template != null) old[4] = "1";
+            }
         }
         if (old.length != 14) { choose(); return; }
         ScrollView scroll = new ScrollView(owner);
@@ -106,7 +109,7 @@ final class ModelPicker {
         info.setText("仅台架采集，运行输出仍用原接线。压力沿用现有换算。\n"+
                 "按控制器 kPins 步号填写，非插头号。空白为未知。6、7、12、15 保留。");
         if (template != null) info.append("\n"+template.label+"\n"+template.details+
-                "\n原始含钩重试算，不用于作业。"+(template.code == 1 ? "重心按端点插值。" : "仅五节。"));
+                "\n原始含钩重试算，不用于作业。"+(template.code == 1 ? "五、六节分别查表。" : "仅五节。"));
         else info.append("\n未绑定结构模板，仅采集推力。");
         box.addView(info);
         String[] labels = ("编号 车型名 缸径mm 杆径mm 并联同规格缸数 "+OUTPUTS).split(" ");
@@ -116,7 +119,7 @@ final class ModelPicker {
             label.setText(labels[i]);
             box.addView(label);
             fields[i] = field(box, i < 5 ? "必填" : "输出步号 1–45", old[i], i != 1);
-            fields[i].setEnabled(saved == null && (template == null || (i != 2 && i != 3)));
+            fields[i].setEnabled(saved == null && (template == null || (i < 2 || i > 4)));
         }
         EditText kg = field(box,"砝码 kg，不含钩，空钩填 0","",true);
         TextView result = new TextView(owner);
@@ -148,6 +151,8 @@ final class ModelPicker {
                     n[i] = i >= 5 && val.isEmpty() ? 0 : Integer.parseInt(val);
                 }
                 int[] profile = ModelLink.profile(n[0],n[2],n[3],n[4],java.util.Arrays.copyOfRange(n,5,14));
+                if (template != null && n[4] != 1)
+                    throw new IllegalArgumentException("此模板仅支持单缸。旧记录保留，请核对实车后复制为新车型。");
                 int code = template == null ? 0 : template.code;
                 profile[2] |= code << 8;
                 StringBuilder row = new StringBuilder().append(n[0]).append(',').append(name);
@@ -184,11 +189,11 @@ final class ModelPicker {
         String uid = String.format(java.util.Locale.ROOT,"%08X%08X%08X",s[7],s[8],s[9]);
         File dir = owner.getExternalFilesDir(null);
         if (dir == null) return "存储不可用，未采集";
-        int code = s[3] >>> 8;
+        int code = (s[3] >>> 8) & 255;
         boolean trial = code != 0;
         String raw = !trial || s[19] == Integer.MIN_VALUE ? "" :
                 String.format(java.util.Locale.ROOT,"%.2f",s[19]/100.0);
-        File f = new File(dir,(trial ? "trial_"+code+"_" : "model_")+s[1]+"_"+uid+"_"+s[13]+".csv");
+        File f = new File(dir,(trial ? "trial_cg2_"+code+"_" : "model_")+s[1]+"_"+uid+"_"+s[13]+".csv");
         String line = System.currentTimeMillis()+","+row+","+uid+","+s[10]+","+s[11]+","+s[12]+","+
                 s[13]+","+s[14]+","+s[15]+","+(s[16]&65535)+","+(s[16]>>>16)+","+
                 (s[17]&65535)+","+(s[17]>>>16)+","+s[18]+","+kg+
