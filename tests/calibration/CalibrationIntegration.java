@@ -337,7 +337,7 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
         // New template protocol, alternating with legacy drafts. No coefficient writes.
         String before = command("WRITES");
         int[] weights = new int[4];
-        int[] codes = {0,1,2,3,0,4,2,1,1,1,1,1,1,1,1,2,3};
+        int[] codes = {0,1,2,3,0,5,2,1,1,1,1,1,1,1,1,2,3};
         for (int k = 1; k < codes.length; ++k) {
             int code = codes[k];
             int section = k == 6 || k == 7 ? 6 : 5;
@@ -375,6 +375,32 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
             assert Math.abs(gross - raw/100.0) < 0.05 : gross+" vs "+raw;
         }
         assert weights[1] != weights[2] && weights[2] != weights[3] : Arrays.toString(weights);
+        StructureTemplate ten = StructureTemplate.find(4);
+        String[] fields = ten.draft.split(",",-1);
+        assert fields.length == 14 && fields[1].equals("JTC10H5B");
+        for (int i = 5; i < 14; i++) assert fields[i].isEmpty();
+        assert ten.details.contains("0.4957") && !ten.details.contains("2.85");
+        for (int len : new int[]{869,870,2135,3400,3401,1500}) {
+            int section = len == 1500 ? 6 : 5;
+            command("POSE "+section+" "+len+" 6000 350 210");
+            int[] p = ModelLink.profile(201,Integer.parseInt(fields[2]),Integer.parseInt(fields[3]),1,new int[9]);
+            p[2] |= ten.code << 8;
+            snapshot = null;
+            model.begin(p,++token,time,(data,why) -> { snapshot=data; error=why; });
+            while (pending != null) model.receive(exchange(),time+=10);
+            assert snapshot != null : error;
+            assert snapshot[11] == 25447 && snapshot[12] == 7775;
+            if (section != 5 || len < 870 || len > 3400) {
+                assert snapshot[19] == Integer.MIN_VALUE;
+                continue;
+            }
+            double x = 4.61*0.5, y = 4.61*Math.sin(Math.PI/3);
+            double lever = (x*0.75+y*1.7)/Math.hypot(x-1.7,y+0.75);
+            double cg = 4.367+(len-870)*(12.271-4.367)/2530;
+            double gross = (snapshot[18]*lever/9800 - 3.762*cg*0.5)/(len*0.005);
+            assert Math.abs(gross-snapshot[19]/100.0) < 0.05 : gross+" vs "+snapshot[19];
+        }
+        System.out.println("JTC10H5B template, areas, signed hinge, interpolation and domain: PASS");
         assert before.equals(command("WRITES"));
         System.out.println("template weights (synthetic 0.01t), legacy, domain, CRC: "+Arrays.toString(weights));
         System.out.println("model snapshots, geometry, pins, CRC, timeout: PASS");
