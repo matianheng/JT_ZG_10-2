@@ -23,6 +23,7 @@ public class CanSerialManager {
     private static final long CAN_REOPEN_DELAY_MS = 80L;
     private static final int COMMAND_QUEUE_SUCCESS_MIN = 1;
 
+    public final CanRecorder recorder = new CanRecorder(SystemClock::elapsedRealtimeNanos);
     private Context mContext;
     private OnHandleSerialProtocol mOnHandleSerialProtocol;
     private int dataLen = 0;
@@ -63,7 +64,9 @@ public class CanSerialManager {
 
     public boolean sendBytes(byte[] sendBytes) {
         if (serialPort != null && AppData.isCanData && com.hndl.serialport.SerialPortUtils.nativeAvailable){
-            return serialPort.sendUartFunJNI(sendBytes) != -1;
+            int queued = serialPort.sendUartFunJNI(sendBytes);
+            recorder.sent(sendBytes, queued);
+            return queued != -1;
         }else{
             Log.w(TAG, "sendBytes dropped: serialPort=" + (serialPort != null)
                     + " isCanData=" + AppData.isCanData
@@ -81,6 +84,7 @@ public class CanSerialManager {
         serialPort.recvMsg(new Function1<byte[], Unit>() {
             @Override
             public Unit invoke(byte[] bytes) {
+                recorder.receive(bytes);
                 if (mOnHandleSerialProtocol != null){
                     mOnHandleSerialProtocol.handleSerialData(bytes);
                 }
