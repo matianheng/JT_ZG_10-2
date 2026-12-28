@@ -222,7 +222,10 @@ public class CalibActivity extends BaseActivity {
     private ScrollView sv;
     private TextView tvHead;
     private TextView tvCount;
-    private final TextView[][] rowCells = new TextView[600][11];
+    private TextView[][] rowCells;
+    private int emptyArm;
+    private java.util.List<Integer> shownRows = java.util.Collections.emptyList();
+    private java.util.List<Integer> page = java.util.Collections.emptyList();
     private LinearLayout headerInScroll;
     private LinearLayout stickyHeader;
     // 列宽权重: 表头与每行共用同一套, 保证上下对齐
@@ -259,10 +262,10 @@ public class CalibActivity extends BaseActivity {
         while (j < saved.length() && "0123456789.-".indexOf(saved.charAt(j)) >= 0) sb.append(saved.charAt(j++));
         return sb.toString();
     }
-    private final Button[] rowBtn = new Button[600];
-    private final LinearLayout[] rowLayout = new LinearLayout[600];
-    private final EditText[] rowMeas = new EditText[600];
-    private final EditText[] rowWeight = new EditText[600];
+    private Button[] rowBtn;
+    private LinearLayout[] rowLayout;
+    private EditText[] rowMeas;
+    private EditText[] rowWeight;
     private int cur = 0;
     private android.net.wifi.WifiManager.LocalOnlyHotspotReservation hotspotRes;
     private java.net.ServerSocket calibServer;
@@ -302,8 +305,15 @@ public class CalibActivity extends BaseActivity {
         java.util.ArrayList<Integer> st = delStack();
         if (!st.contains(idx)) { st.add(idx); saveDelStack(st); }
         if (cur == idx) {
-            cur = nextAlive(idx + 1);
-            if (cur >= ROWS.length) { for (int i = idx - 1; i >= 0; i--) if (!isDeleted(i)) { cur = i; break; } }
+            if (emptyArm != 0) {
+                int pos = shownRows.indexOf(idx);
+                if (pos >= 0 && pos + 1 < shownRows.size()) cur = shownRows.get(pos + 1);
+                else if (pos > 0) cur = shownRows.get(pos - 1);
+                else { emptyArm = 0; cur = nextAlive(0); }
+            } else {
+                cur = nextAlive(idx + 1);
+                if (cur >= ROWS.length) { for (int i = idx - 1; i >= 0; i--) if (!isDeleted(i)) { cur = i; break; } }
+            }
             sp.edit().putInt(pk("cur_row"), cur).apply();
         }
         refresh();
@@ -313,6 +323,7 @@ public class CalibActivity extends BaseActivity {
         java.util.ArrayList<Integer> st = delStack();
         if (st.isEmpty()) { tvCount.setText("没有可恢复的行"); return; }
         int idx = st.remove(st.size() - 1); saveDelStack(st);
+        if (emptyArm != 0 && (ROWS[idx][0] != emptyArm || ROWS[idx][3] != 0)) emptyArm = 0;
         cur = idx; sp.edit().putInt(pk("cur_row"), cur).apply();
         refresh(); scrollToCur();
     }
@@ -344,6 +355,13 @@ public class CalibActivity extends BaseActivity {
                 plan = "plan" + planId.getValue() + "_";
             }
         }
+        // Append to this plan only, after computing the original plan key.
+        ROWS = EmptyHookPlan.expand(ROWS);
+        rowCells = new TextView[ROWS.length][11];
+        rowBtn = new Button[ROWS.length];
+        rowLayout = new LinearLayout[ROWS.length];
+        rowMeas = new EditText[ROWS.length];
+        rowWeight = new EditText[ROWS.length];
         stage = Math.max(1, Math.min(3, sp.getInt("stage", 1)));
         cur = Math.max(0, Math.min(ROWS.length, sp.getInt(pk("cur_row"), 0)));
         if (cur < ROWS.length && isDeleted(cur)) cur = nextAlive(cur);
@@ -354,7 +372,8 @@ public class CalibActivity extends BaseActivity {
         tvArm = makeCell(0.85f);
         actions.addView(tvArm);
         action(actions, "车型", v -> { if (!pending) selectModel(); });
-        btnEmpty = action(actions, "定位空钩", v -> findEmpty());
+        btnFiveEmpty = action(actions, "五节空钩", v -> showEmpty(5));
+        btnSixEmpty = action(actions, "六节空钩", v -> showEmpty(6));
         btnRead = action(actions, "读回校验", v -> transfer(link.currentArm(now()), false, null, 0,
                 (h, unused) -> readBack(h)));
         btnFit = action(actions, "融合预览", v -> preview(false));
@@ -505,7 +524,7 @@ public class CalibActivity extends BaseActivity {
     }
 
     private TextView tvCalState, tvArm;
-    private Button btnEmpty, btnRead, btnFit, btnRollback, btnCapture;
+    private Button btnFiveEmpty, btnSixEmpty, btnRead, btnFit, btnRollback, btnCapture;
     private volatile boolean foreground;
     private volatile boolean pending;
     private int visibleArm = -1;
@@ -585,11 +604,13 @@ public class CalibActivity extends BaseActivity {
     }
 
     private void updateButtons() {
-        boolean enabled = selected && visibleArm > 0 && !pending;
+        boolean enabled = selected && !pending && EmptyHookPlan.acceptsArm(emptyArm, visibleArm);
         btnRead.setEnabled(enabled);
         btnFit.setEnabled(enabled && verifiedArm());
         btnRollback.setEnabled(enabled && verifiedArm());
-        btnEmpty.setEnabled(enabled);
+        btnFiveEmpty.setEnabled(selected && !pending);
+        btnSixEmpty.setEnabled(selected && !pending);
+        for (int i : page) updateRowButton(i);
         btnCapture.setEnabled(!pending);
     }
 
@@ -691,18 +712,35 @@ public class CalibActivity extends BaseActivity {
                 record.startsWith(lastHeader.key() + "|" + rowId(idx) + "|");
     }
 
-    private void findEmpty() {
-        int arm = link.currentArm(now());
-        for (int j = 0; j < ROWS.length; j++) {
-            int i = (cur + j) % ROWS.length;
-            if (ROWS[i][0] == arm && ROWS[i][3] == 0 && !isDeleted(i) &&
-                    !currentSample(i)) {
-                cur = i;
-                refresh(); scrollToCur();
-                return;
-            }
+    private void showEmpty(int arm) {
+        if (pending || !selected) return;
+        java.util.List<Integer> rows = EmptyHookPlan.indices(ROWS, arm, delStack());
+        if (rows.isEmpty()) {
+            state(arm + "节没有可用空钩行，请检查本轮删除记录或导入的性能表", true);
+            return;
         }
-        state("没有待采空钩行。可将同姿态的砝码重量改为 0 再采集", false);
+        emptyArm = arm;
+        cur = rows.get(0);
+        for (int i : rows) {
+            if (!currentSample(i)) { cur = i; break; }
+        }
+        refresh();
+        scrollToCur();
+    }
+
+    private void updateRowButton(int i) {
+        boolean inRange = EmptyHookPlan.supported(ROWS[i]);
+        boolean empty = ROWS[i][3] == 0;
+        boolean matching = visibleArm == (int) ROWS[i][0];
+        String saved = sp.getString(pk("row_") + i, "");
+        String label = saved.trim().isEmpty() ? "采集" : currentSample(i) ? "重采" : "参考";
+        if (!inRange) label = "超范围";
+        else if (empty && !matching) label = "待到位";
+        else if (empty && !verifiedArm()) label = "待校验";
+        boolean enabled = inRange && (!empty || (matching && verifiedArm() && !pending));
+        rowBtn[i].setEnabled(enabled);
+        rowBtn[i].setAlpha(enabled ? 1f : 0.5f);
+        rowBtn[i].setText(label);
     }
 
     private void saveRow(final int idx) {
@@ -711,6 +749,11 @@ public class CalibActivity extends BaseActivity {
         try { weight = payload(idx); hook = hook(); radius = measured(idx); }
         catch (IllegalArgumentException e) { state("检查砝码、钩重和实测幅度。" + e.getMessage(), true); return; }
         final int arm = (int)ROWS[idx][0];
+        if ((emptyArm != 0 && (arm != emptyArm || ROWS[idx][3] != 0)) ||
+                (ROWS[idx][3] == 0 && weight != 0)) {
+            state("空钩行的砝码必须为 0，钩重单独计算", true);
+            return;
+        }
         transfer(arm, true, null, 0, (h, data) -> {
             if (isDeleted(idx) || weight != payload(idx) || hook != hook() || radius != measured(idx))
                 throw new IllegalArgumentException("采集期间行数据有变化，请重采");
@@ -719,6 +762,10 @@ public class CalibActivity extends BaseActivity {
                     Math.abs(sample.angle - Math.round(ROWS[idx][2] * 100)) > 200)
                 throw new IllegalArgumentException("实测臂长或角度与所选行相差超过 0.5 m 或 2°，未收录");
             int next = nextAlive(idx + 1);
+            if (emptyArm != 0) {
+                int pos = shownRows.indexOf(idx);
+                next = pos >= 0 && pos + 1 < shownRows.size() ? shownRows.get(pos + 1) : idx;
+            }
             boolean ok = sp.edit().putString(pk("weight_") + idx, CalibrationFit.decimal(weight))
                     .putString(pk("meas_") + idx, radius == 0 ? "" : CalibrationFit.decimal(radius))
                     .putString(pk("row_") + idx, sample.display())
@@ -755,7 +802,8 @@ public class CalibActivity extends BaseActivity {
     // Persist intent before sending. A lost ACK or killed activity must not provoke an
     // automatic rewrite. Only a new header from this same controller and arm can resolve it.
     private void submit(CalibrationLink.Header h, int pair, boolean rollback) {
-        if (!foreground || pending || h.arm != link.currentArm(now())) {
+        if (!foreground || pending || h.arm != link.currentArm(now()) ||
+                !EmptyHookPlan.acceptsArm(emptyArm, h.arm)) {
             state("实际臂节变化，请重新读回", true);
             return;
         }
@@ -796,7 +844,12 @@ public class CalibActivity extends BaseActivity {
     }
 
     private void preview(boolean rollback) {
-        transfer(link.currentArm(now()), false, null, 0, (h, ignored) -> {
+        int arm = link.currentArm(now());
+        if (!EmptyHookPlan.acceptsArm(emptyArm, arm)) {
+            state("请查看已到位臂节的列表并重新读回", true);
+            return;
+        }
+        transfer(arm, false, null, 0, (h, ignored) -> {
             if (sp.contains("pending_" + h.scope() + "_revision")) {
                 readBack(h);
                 return;
@@ -1296,11 +1349,6 @@ public class CalibActivity extends BaseActivity {
         btn.setTextColor(com.hndl.ui.utils.Theme.text(this)); btn.setTextSize(tableSize(18));
         GradientDrawable bg = new GradientDrawable(); bg.setColor(com.hndl.ui.utils.Theme.dark(this) ? 0xff125693 : 0xffbadfff); bg.setCornerRadius(12); btn.setBackground(bg);
         btn.setOnClickListener(v -> saveRow(idx));
-        // Nominal 21.3 m includes measured 21.28 m. Actual snapshots never extend the limit.
-        int cm = Math.round(100 * ROWS[idx][1]);
-        if (ROWS[idx][0] == 6 && cm == 2130) cm = 2128;
-        btn.setEnabled(CalibrationFit.supported((int)ROWS[idx][0], cm, Math.round(100 * ROWS[idx][2])));
-        if (!btn.isEnabled()) btn.setAlpha(0.5f);
         EditText meas = new EditText(this); meas.setTextSize(tableSize(19)); meas.setTextColor(com.hndl.ui.utils.Theme.text(this));
         meas.setSingleLine(true);
         meas.setHint("0.0"); meas.setHintTextColor(Color.rgb(148,163,184));
@@ -1344,14 +1392,20 @@ public class CalibActivity extends BaseActivity {
     private void movePage(int step) {
         if (pending) return;
         int target = firstRow + step * PAGE_SIZE;
-        if (target < 0 || target >= ROWS.length) return;
-        cur = target;
+        if (target < 0 || target >= shownRows.size()) return;
+        cur = shownRows.get(target);
         refresh();
         scrollToCur();
     }
 
     private void jumpToArm() {
         if (pending) return;
+        if (emptyArm != 0) {
+            emptyArm = 0;
+            cur = Math.max(0, Math.min(ROWS.length - 1, sp.getInt(pk("cur_row"), 0)));
+            refresh(); scrollToCur();
+            return;
+        }
         int arm = link.currentArm(now());
         for (int i = 0; i < ROWS.length; ++i) if (ROWS[i][0] == arm && !isDeleted(i)) {
             cur = i;
@@ -1363,32 +1417,43 @@ public class CalibActivity extends BaseActivity {
 
     private void scrollToCur() {
         sv.post(() -> {
-            if (cur >= firstRow && cur < Math.min(firstRow + PAGE_SIZE, ROWS.length)) {
+            if (page.contains(cur)) {
                 int y = visibleRows.getTop() + rowLayout[cur].getTop() - stickyHeader.getHeight();
                 sv.scrollTo(0, Math.max(0, y));
             }
         });
     }
     private void refresh() {
-        int start = Math.min(cur, ROWS.length - 1) / PAGE_SIZE * PAGE_SIZE;
-        if (start != firstRow) {
+        java.util.ArrayList<Integer> st = delStack();
+        shownRows = EmptyHookPlan.indices(ROWS, emptyArm, st);
+        if (shownRows.isEmpty()) {
+            emptyArm = 0;
+            shownRows = EmptyHookPlan.indices(ROWS, 0, st);
+        }
+        if (emptyArm != 0 && !shownRows.contains(cur)) cur = shownRows.get(0);
+        int pos = cur == ROWS.length ? shownRows.size() - 1 : shownRows.indexOf(cur);
+        int start = Math.max(0, pos) / PAGE_SIZE * PAGE_SIZE;
+        java.util.List<Integer> next = shownRows.subList(start, Math.min(start + PAGE_SIZE, shownRows.size()));
+        if (!page.equals(next)) {
             visibleRows.removeAllViews();
-            firstRow = start;
-            for (int i = start; i < Math.min(start + PAGE_SIZE, ROWS.length); ++i) {
+            page = next;
+            for (int i : page) {
                 if (rowLayout[i] == null) createRow(i);
                 visibleRows.addView(rowLayout[i]);
             }
         }
+        firstRow = start;
         prevPage.setEnabled(start > 0);
-        nextPage.setEnabled(start + PAGE_SIZE < ROWS.length);
-        pageLabel.setText((start / PAGE_SIZE + 1) + "/" + ((ROWS.length + PAGE_SIZE - 1) / PAGE_SIZE) + " · 定位本臂节");
-        int done = 0; java.util.ArrayList<Integer> st = delStack();
-        for (int i = 0; i < ROWS.length; i++) {
+        nextPage.setEnabled(start + PAGE_SIZE < shownRows.size());
+        String pages = (start / PAGE_SIZE + 1) + "/" + ((shownRows.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+        pageLabel.setText(emptyArm == 0 ? pages + " · 定位本臂节" : emptyArm + "节空钩 " + pages + " · 全部");
+        int done = 0;
+        for (int i : shownRows) {
             boolean del = st.contains(i);
             String saved = sp.getString(pk("row_") + i, null);
             if (saved != null && saved.trim().isEmpty()) saved = null;
             if (saved != null && !del) done++;
-            if (i < firstRow || i >= firstRow + PAGE_SIZE) continue;
+            if (!page.contains(i)) continue;
             rowLayout[i].setVisibility(del ? View.GONE : View.VISIBLE);
             float[] r = ROWS[i];
             rowCells[i][0].setText((i + 1) + "");
@@ -1406,12 +1471,11 @@ public class CalibActivity extends BaseActivity {
             card.setColor(com.hndl.ui.utils.Theme.panel(this));
             if (i == cur) card.setStroke(3, Color.rgb(255,196,0));
             rowLayout[i].setBackground(card);
-            rowBtn[i].setText(!rowBtn[i].isEnabled() ? "超范围" :
-                    saved == null ? "采集" : currentSample(i) ? "重采" : "参考");
         }
-        int alive = ROWS.length - st.size();
-        tvCount.setText("自标定采集表  已记录 " + done + "/" + alive
-            + (st.isEmpty() ? "" : "  已删" + st.size() + "行")
+        updateButtons();
+        int alive = emptyArm == 0 ? ROWS.length - st.size() : shownRows.size();
+        tvCount.setText((emptyArm == 0 ? "自标定采集表" : emptyArm + "节空钩") + "  已记录 " + done + "/" + alive
+            + (st.isEmpty() || emptyArm != 0 ? "" : "  已删" + st.size() + "行")
             + (cur < ROWS.length ? "  当前第" + (cur + 1) + "行" : "  全部录完"));
         if (btnRestore != null) {
             btnRestore.setText(st.isEmpty() ? "暂无删除" : "恢复第 " + (st.get(st.size() - 1) + 1) + " 行");
