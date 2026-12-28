@@ -1,6 +1,7 @@
 package com.hndl.ui.widget;
 
 import android.app.Activity;
+import com.hndl.ui.server.CanRecorder;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -582,7 +583,16 @@ public class HomeExactView extends View {
 
     private void drawTopBar(Canvas c, Data d) {
         // logo 原车标 h36
-        if (bmpLogo != null) {
+        CanRecorder recorder = AppData.canSerialManager.recorder;
+        CanRecorder.Phase phase = recorder.phase();
+        if (phase != CanRecorder.Phase.IDLE) {
+            long rx = recorder.received();
+            String label = phase == CanRecorder.Phase.SAVING ? "保存中" :
+                    phase == CanRecorder.Phase.STARTING ? "准备中" : "采集中";
+            roundRect(c, 11, 6, 140, 44, 7, rx == 0 ? 0xFF8B4406 : 0xFF075C75);
+            text(c, "CAN  " + label, 75, 23, 15, 0xFFFFFFFF, true, Paint.Align.CENTER);
+            text(c, "接收 " + rx + " 帧", 75, 38, 11, 0xFFFFFFFF, false, Paint.Align.CENTER);
+        } else if (bmpLogo != null) {
             float lw = 36f * bmpLogo.getWidth() / bmpLogo.getHeight();
             rf.set(11, 7, 11 + lw, 43);
             p.setStyle(Paint.Style.FILL); p.setShader(null);

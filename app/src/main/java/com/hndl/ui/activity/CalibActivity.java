@@ -359,6 +359,7 @@ public class CalibActivity extends BaseActivity {
                 (h, unused) -> readBack(h)));
         btnFit = action(actions, "融合预览", v -> preview(false));
         btnRollback = action(actions, "恢复标定", v -> preview(true));
+        btnCapture = action(actions, "报文采集", v -> CanCaptureDialog.open(this));
         root.addView(actions);
         tvCalState = new TextView(this);
         tvCalState.setTextSize(tableSize(18));
@@ -504,7 +505,7 @@ public class CalibActivity extends BaseActivity {
     }
 
     private TextView tvCalState, tvArm;
-    private Button btnEmpty, btnRead, btnFit, btnRollback;
+    private Button btnEmpty, btnRead, btnFit, btnRollback, btnCapture;
     private volatile boolean foreground;
     private volatile boolean pending;
     private int visibleArm = -1;
@@ -589,6 +590,7 @@ public class CalibActivity extends BaseActivity {
         btnFit.setEnabled(enabled && verifiedArm());
         btnRollback.setEnabled(enabled && verifiedArm());
         btnEmpty.setEnabled(enabled);
+        btnCapture.setEnabled(!pending);
     }
 
     private final Runnable live = new Runnable() {
@@ -597,6 +599,9 @@ public class CalibActivity extends BaseActivity {
             models.tick(now());
             link.tick(now());
             showArm();
+            boolean recording = AppData.canSerialManager.recorder.phase() != com.hndl.ui.server.CanRecorder.Phase.IDLE;
+            String capture = recording ? "采集中…" : "报文采集";
+            if (!capture.contentEquals(btnCapture.getText())) btnCapture.setText(capture);
             long last = Math.min(Math.min(lengthAt, angleAt), Math.min(pressureAt, weightAt));
             String preview = visibleArm == 0 ? "等待控制器臂节信号" :
                     last == 0 || now() - last > 1000 ? "实时数据不完整或已过期" :

@@ -60,6 +60,7 @@ public class StatusQueryActivity extends BaseActivity implements View.OnClickLis
         tvOvercurrentAlarm.setOnClickListener(this);
         tvInputOutputStatus.setOnClickListener(this);
         tvBrightnessAdjustment.setOnClickListener(this);
+        findViewById(R.id.tv_can_capture).setOnClickListener(v -> CanCaptureDialog.open(this));
     }
 
     @Override

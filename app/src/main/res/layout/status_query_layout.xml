@@ -65,6 +65,17 @@
         android:textSize="@dimen/sp_16"
         android:textColor="@color/c444444"/>
     <TextView
+        android:id="@+id/tv_can_capture"
+        android:layout_marginTop="@dimen/dp_12"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:layout_width="@dimen/dp_260"
+        android:layout_height="@dimen/dp_32"
+        android:background="@drawable/white_frame_bg"
+        android:text="CAN 报文采集"
+        android:textSize="@dimen/sp_16"
+        android:textColor="@color/c444444"/>
+    <TextView
         android:id="@+id/tv_brightness_adjustment"
         android:visibility="gone"
         android:layout_marginTop="@dimen/dp_12"
