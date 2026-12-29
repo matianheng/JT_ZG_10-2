@@ -194,6 +194,10 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="reverseLandscape"/>
+        <activity android:name=".activity.SensorCalActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="reverseLandscape"/>
         <activity android:name=".activity.WifiActivity"
             android:exported="false"
             android:launchMode="singleTop"
