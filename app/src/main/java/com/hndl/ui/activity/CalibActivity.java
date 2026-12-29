@@ -481,6 +481,13 @@ public class CalibActivity extends BaseActivity {
               .append(ROWS[i][2]).append(",").append(sp.getString(pk("weight_")+i, ROWS[i][3]+"")).append(",\"")
               .append(sp.getString(pk("row_")+i,"")).append("\",").append(sp.getString(pk("meas_")+i,"")).append("\n");
         }
+        // Separate non-numeric records cannot be imported as calibration rows.
+        for (int i : rowOrder) {
+            String ref = sp.getString(pk("empty_ref_") + i, null);
+            if (ref != null) sb.append("EMPTY_REF,").append(i+1).append(",").append((int)ROWS[i][0])
+                    .append(",").append(ROWS[i][1]).append(",").append(ROWS[i][2])
+                    .append(",\"").append(ref).append("\"\n");
+        }
         for (int d : delStack()) sb.append("DELETED,").append(d).append("\n");
         for (String k : sp.getAll().keySet()) if (k.startsWith("struct_"))
             sb.append("STRUCT,").append(k).append(",").append(sp.getString(k,"")).append("\n");
@@ -654,6 +661,11 @@ public class CalibActivity extends BaseActivity {
 
     private void transfer(int arm, boolean capture, CalibrationLink.Header expected, int pair,
                           Completion onSuccess) {
+        transfer(arm, capture, expected, pair, onSuccess, null);
+    }
+
+    private void transfer(int arm, boolean capture, CalibrationLink.Header expected, int pair,
+                          Completion onSuccess, CalibrationLink.Reference reference) {
         if (!selected || !foreground || pending) return;
         if ((capture || expected != null) && !verifiedArm()) {
             state("请先点读回校验，确认当前臂节支持分臂标定", true);
@@ -684,6 +696,12 @@ public class CalibActivity extends BaseActivity {
                 try { onSuccess.apply(h, snapshot); }
                 catch (IllegalArgumentException ex) { state(ex.getMessage(), true); }
             }
+        }, reference == null ? null : (h, data, flags) -> {
+            lastHeader = h;
+            pending = false;
+            updateButtons();
+            try { reference.received(h, data, flags); }
+            catch (IllegalArgumentException ex) { state(ex.getMessage(), true); }
         });
     }
 
@@ -717,6 +735,7 @@ public class CalibActivity extends BaseActivity {
         boolean matching = visibleArm == (int) ROWS[i][0];
         String saved = sp.getString(pk("row_") + i, "");
         String label = saved.trim().isEmpty() ? "采集" : currentSample(i) ? "重采" : "参考";
+        if (saved.trim().isEmpty() && sp.contains(pk("empty_ref_") + i)) label = "仅参考";
         if (!inRange) label = "超范围";
         else if (!matching) label = "待到位";
         else if (!verifiedArm()) label = "待校验";
@@ -736,13 +755,34 @@ public class CalibActivity extends BaseActivity {
             state("空钩行的砝码必须为 0，钩重单独计算", true);
             return;
         }
+        final boolean empty = ROWS[idx][3] == 0 && weight == 0;
+        final String row = rowId(idx);
+        CalibrationLink.Reference reference = empty ? (h, data, flags) -> {
+            if (!row.equals(rowId(idx)) || isDeleted(idx) || payload(idx) != 0 ||
+                    hook != hook() || radius != measured(idx) || h.arm != arm || !verifiedArm())
+                throw new IllegalArgumentException("行数据或臂节已变化，未保存参考");
+            CalibrationFit.Sample sample = new CalibrationFit.Sample(h, data, 0, hook, radius);
+            String why = ((flags & 1) != 0 ? "强制解除打开 " : "") +
+                    ((flags & 2) != 0 ? "方向补偿变化 " : "") +
+                    ((flags & 4) != 0 ? "未稳定满0.8秒 " : "") +
+                    (!matchesRow(idx, sample) ? "偏离目标姿态 " : "");
+            String ref = "仅参考 " + why + sample.display() + " 控制器 " + h.key() +
+                    " 时间ms " + System.currentTimeMillis();
+            // Retain the latest diagnostic separately. Never edit sample_, row_ or the cursor.
+            if (!sp.edit().putString(pk("empty_ref_") + idx, ref).commit())
+                throw new IllegalArgumentException("空钩参考保存失败，请检查存储");
+            refresh();
+            state("第" + (idx + 1) + "行空钩仅存参考，不参与融合 · " + why +
+                    (sp.contains(pk("sample_") + idx) ? "已保留原标定点" : "请排查后重采"), true);
+        } : null;
         transfer(arm, true, null, 0, (h, data) -> {
             if (isDeleted(idx) || weight != payload(idx) || hook != hook() || radius != measured(idx))
                 throw new IllegalArgumentException("采集期间行数据有变化，请重采");
             CalibrationFit.Sample sample = new CalibrationFit.Sample(h, data, weight, hook, radius);
-            if (Math.abs(sample.length - Math.round(ROWS[idx][1] * 100)) > 50 ||
-                    Math.abs(sample.angle - Math.round(ROWS[idx][2] * 100)) > 200)
+            if (!matchesRow(idx, sample)) {
+                if (reference != null) { reference.received(h, data, 0); return; }
                 throw new IllegalArgumentException("实测臂长或角度与所选行相差超过 0.5 m 或 2°，未收录");
+            }
             int pos = shownRows.indexOf(idx);
             int next = pos >= 0 && pos + 1 < shownRows.size() ? shownRows.get(pos + 1) : ROWS.length;
             boolean ok = sp.edit().putString(pk("weight_") + idx, CalibrationFit.decimal(weight))
@@ -759,7 +799,12 @@ public class CalibActivity extends BaseActivity {
             state(arm + "节第 " + (idx + 1) + " 行已存本屏 · 修正前 " +
                     CalibrationFit.decimal(sample.raw) + " t · 修正后 " +
                     CalibrationFit.decimal(sample.adjusted) + " t · 尚未下发", false);
-        });
+        }, reference);
+    }
+
+    private boolean matchesRow(int idx, CalibrationFit.Sample sample) {
+        return Math.abs(sample.length - Math.round(ROWS[idx][1] * 100)) <= 50 &&
+                Math.abs(sample.angle - Math.round(ROWS[idx][2] * 100)) <= 200;
     }
 
     private CalibrationFit.Result fit(CalibrationLink.Header h) {
@@ -1418,6 +1463,7 @@ public class CalibActivity extends BaseActivity {
             if (saved != null && saved.trim().isEmpty()) saved = null;
             if (saved != null) done++;
             if (!page.contains(i)) continue;
+            if (saved == null) saved = sp.getString(pk("empty_ref_") + i, null);
             float[] r = ROWS[i];
             rowCells[i][0].setText((i + 1) + "");
             rowCells[i][1].setText((int)r[0] + "");

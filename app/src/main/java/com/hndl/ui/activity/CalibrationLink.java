@@ -11,6 +11,9 @@ final class CalibrationLink {
     private static final long FRAME_MS = 800, SESSION_MS = 4800, ARM_MS = 700;
     private static final int READ = 0x43, WRITE = 0x23;
     interface Transport { boolean send(byte[] frame); }
+    interface Reference {
+        void received(Header header, int[] point, int flags);
+    }
     interface Listener {
         void done(Header header, int[] point);
         void failed(String reason);
@@ -52,6 +55,9 @@ final class CalibrationLink {
 
     private final Transport io;
     private Listener listener;
+    private Reference reference;
+    private int referenceFlags;
+    private String rejection;
     private final CRC32 crc = new CRC32();
     private final int[] headerWords = new int[11], point = new int[6];
     private int arm, index, nonce, sub, echo, candidate;
@@ -118,16 +124,24 @@ final class CalibrationLink {
 
     void begin(int requestedArm, boolean sample, Header before, int pair,
                int token, long now, Listener callback) {
+        begin(requestedArm, sample, before, pair, token, now, callback, null);
+    }
+
+    void begin(int requestedArm, boolean sample, Header before, int pair,
+               int token, long now, Listener callback, Reference emptyHook) {
         if (busy()) { callback.failed("正在通信，请稍候"); return; }
         if (requestedArm == 0 || currentArm(now) != requestedArm) {
             callback.failed("实际到位臂节未确认或与所选行不符"); return;
         }
-        if (token == 0 || (before == null ? pair != 0 :
+        if ((emptyHook != null && !sample) || token == 0 || (before == null ? pair != 0 :
                 sample || before.arm != arm || !validPair(pair))) {
             callback.failed("标定请求无效"); return;
         }
         index = 0x20d0 + arm;
         listener = callback;
+        reference = emptyHook;
+        referenceFlags = 0;
+        rejection = null;
         expected = before;
         candidate = pair;
         capture = sample;
@@ -160,8 +174,35 @@ final class CalibrationLink {
         if (!busy() || d == null || d.length != 8 || (d[1] & 255) != (index & 255) ||
                 (d[2] & 255) != (index >> 8) || (d[3] & 255) != sub) return;
         int value = (d[4] & 255) | ((d[5] & 255) << 8) | ((d[6] & 255) << 16) | (d[7] << 24);
-        if ((d[0] & 255) == 0x80) { fail(reason(value, now)); return; }
+        if ((d[0] & 255) == 0x80) {
+            if (sub == 0x10 && value == 0x08000023 && reference != null) {
+                // Only an explicit empty-hook row can ask for this read-only continuation.
+                rejection = reason(value, now);
+                request(READ, 0x18, nonce, now);
+            } else if (sub == 0x18 && value == 0x08000021 && rejection != null) {
+                fail(rejection + "。无参考快照，请检查工况和控制器版本");
+            } else fail(reason(value, now));
+            return;
+        }
         if (d[0] != 0x60) { fail("应答命令错误"); return; }
+        if (sub >= 0x18 && sub <= 0x1f) {
+            if (reference == null || rejection == null) { fail("参考采集会话无效"); return; }
+            if (sub == 0x1f) {
+                if (value != (int)crc.getValue()) { fail("空钩参考校验失败"); return; }
+                Reference cb = reference;
+                reference = null;
+                listener = null;
+                cb.received(header, point.clone(), referenceFlags);
+                return;
+            }
+            if (sub == 0x18) {
+                if (value < 1 || value > 7) { fail("空钩参考状态无效"); return; }
+                referenceFlags = value;
+            } else point[sub - 0x19] = value;
+            word(crc, value);
+            request(READ, sub + 1, nonce, now);
+            return;
+        }
         if (sub == 0 || sub == 0x10 || sub == 0x20 || sub == 0x21) {
             if (value != echo) { fail("控制器回显与请求不一致"); return; }
             if (sub == 0) request(READ, 1, nonce, now);
@@ -229,12 +270,14 @@ final class CalibrationLink {
 
     private void fail(String message) {
         Listener cb = listener;
+        reference = null;
         listener = null;
         if (cb != null) cb.failed(message + (commitSent ? "。保存未确认，请重新读回" : ""));
     }
 
     private void finish(int[] snapshot) {
         Listener cb = listener;
+        reference = null;
         listener = null;
         cb.done(header, snapshot);
     }

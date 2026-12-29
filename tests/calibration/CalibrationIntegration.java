@@ -439,6 +439,74 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
         System.out.println("model snapshots, geometry, pins, CRC, timeout: PASS");
     }
 
+    private int referenceFlags;
+    private int[] diagnostic;
+
+    private void emptyRow() {
+        referenceFlags = 0;
+        diagnostic = snapshot = null;
+        error = null;
+        header = null;
+        link.section(arm == 5 ? 5 : 3, time);
+        link.begin(arm, true, null, 0, token += 2, time, this, (h, data, flags) -> {
+            assert h.arm == arm && !link.busy() && flags != 0;
+            new CalibrationFit.Sample(h, data, 0, 20, 0);
+            referenceFlags = flags;
+            diagnostic = data;
+        });
+    }
+
+    private void emptyReferences() throws IOException {
+        command("BOOT");
+        String writes = command("WRITES");
+        for (int mode : new int[]{5, 6}) {
+            String point = mode == 5 ? "1379 4041 276 191" : "880 4830 235 210";
+            pose(mode, point);
+            emptyRow();
+            pump();
+            assert error == null && snapshot != null && diagnostic == null : error;
+            int[] valid = snapshot;
+            if (mode == 5) assert valid[2] == (849 | 588 << 16);
+            command("FORCE 1");
+            begin(true, null, 0); // No diagnostic path on an ordinary load row.
+            pump();
+            assert error.contains("0x08000023") && snapshot == null;
+            emptyRow();
+            pump();
+            assert error == null && snapshot == null && header == null && (referenceFlags & 1) != 0;
+            assert Arrays.equals(valid, diagnostic);
+            emptyRow();
+            while (pending[3] != 0x1f) receive(exchange());
+            byte[] crc = exchange();
+            crc[4] ^= 1;
+            receive(crc);
+            assert error.contains("校验失败") && snapshot == null && diagnostic == null;
+            emptyRow();
+            while (pending[3] != 0x18) receive(exchange());
+            byte[] legacy = exchange();
+            legacy[0] = (byte)0x80;
+            legacy[4] = 0x21; legacy[5] = legacy[6] = 0; legacy[7] = 8;
+            receive(legacy);
+            assert error.contains("0x08000023") && diagnostic == null && snapshot == null;
+            command("FORCE 0");
+            command("JITTER");
+            emptyRow();
+            pump();
+            assert error == null && snapshot == null && (referenceFlags & 4) != 0 : error;
+            command("FAULT");
+            emptyRow();
+            pump();
+            assert error != null && diagnostic == null && snapshot == null;
+            pose(mode, point);
+            emptyRow();
+            pump();
+            assert error == null && snapshot != null && diagnostic == null : error;
+        }
+        assert writes.equals(command("WRITES"));
+        command("BOOT");
+        System.out.println("empty hook 5/6: stable, force, jitter, CRC, legacy, fault, recovery, no writes: PASS");
+    }
+
     private static String reject(CalibrationLink channel, int arm, long time) {
         String[] result = {null};
         channel.begin(arm, true, null, 0, 1, time, new CalibrationLink.Listener() {
@@ -475,6 +543,7 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
         diagnosticHints();
         CalibrationIntegration t = new CalibrationIntegration(args[0]);
         try {
+            t.emptyReferences();
             t.models();
             t.errors();
             t.rejectOldSixFixture();
