@@ -158,12 +158,13 @@ public final class CanCaptureDialog extends DialogFragment {
 
     private void select(File file) {
         boolean partial = file.getName().endsWith(".part");
-        menu = new AlertDialog.Builder(requireContext()).setTitle(nameForExport(file))
-                .setMessage((partial ? "上次采集中断，本文件可能不完整。\n" : "")
-                        + "导出到系统文件夹或 U 盘，屏内原件会保留。")
-                .setPositiveButton("导出", (d, w) -> chooseDestination(file))
-                .setNeutralButton("删除", (d, w) -> confirmDelete(file))
-                .setNegativeButton("取消", null).show();
+        menu = new AlertDialog.Builder(requireContext())
+                .setTitle(nameForExport(file) + (partial ? "\n中断记录，可能不完整" : ""))
+                .setItems(new String[]{"热点导出到手机", "导出到文件夹或 U 盘", "删除屏内记录…"}, (d, item) -> {
+                    if (item == 0) PhoneExportDialog.open(requireActivity(), file.getName());
+                    else if (item == 1) chooseDestination(file);
+                    else confirmDelete(file);
+                }).setNegativeButton("取消", null).show();
     }
 
     private void confirmDelete(File file) {

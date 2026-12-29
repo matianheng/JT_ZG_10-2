@@ -365,6 +365,7 @@ public class CalibActivity extends BaseActivity {
         btnFit = action(actions, "融合预览", v -> preview(false));
         btnRollback = action(actions, "恢复标定", v -> preview(true));
         btnCapture = action(actions, "报文采集", v -> CanCaptureDialog.open(this));
+        action(actions, "手机导出", v -> PhoneExportDialog.open(this, null));
         root.addView(actions);
         tvCalState = new TextView(this);
         tvCalState.setTextSize(tableSize(18));
@@ -422,7 +423,11 @@ public class CalibActivity extends BaseActivity {
         rowsBox.addView(tabRow);
         LinearLayout ioRow = new LinearLayout(this); ioRow.setOrientation(LinearLayout.HORIZONTAL);
         Button btnExport = new Button(this); btnExport.setText("开热点导入/导出");
-        btnExport.setOnClickListener(v -> exportData());
+        btnExport.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("热点导入/导出")
+                .setItems(new String[]{"导出到手机 · 本轮采集表和已保存的报文", "原标定表导入/导出"},
+                        (d, i) -> { if (i == 0) PhoneExportDialog.open(this, null); else exportData(); })
+                .setNegativeButton("取消", null).show());
         Button btnImport = new Button(this); btnImport.setText("导入(选手机上的文件)");
         btnImport.setOnClickListener(v -> {
             android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
@@ -466,7 +471,9 @@ public class CalibActivity extends BaseActivity {
         sv.post(() -> scrollToCur());
     }
 
-    private String buildCsv() {
+    int exportStage() { return stage; }
+
+    String buildCsv() {
         StringBuilder sb = new StringBuilder();
         sb.append("\uFEFF序号,臂节,臂长,角度,砝码,采集数据,测量幅度\n");
         for (int i : rowOrder) {
