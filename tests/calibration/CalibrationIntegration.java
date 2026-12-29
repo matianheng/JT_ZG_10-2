@@ -439,7 +439,40 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
         System.out.println("model snapshots, geometry, pins, CRC, timeout: PASS");
     }
 
+    private static String reject(CalibrationLink channel, int arm, long time) {
+        String[] result = {null};
+        channel.begin(arm, true, null, 0, 1, time, new CalibrationLink.Listener() {
+            public void done(CalibrationLink.Header h, int[] p) { throw new AssertionError("unexpected success"); }
+            public void failed(String s) { result[0] = s; }
+        });
+        channel.receive(new byte[]{(byte)0x80, (byte)(0xd0 + arm), 32, 0, 35, 0, 0, 8}, time);
+        assert result[0].contains("0x08000023") && !channel.busy();
+        return result[0];
+    }
+
+    private static void diagnosticHints() {
+        CalibrationLink channel = new CalibrationLink(frame -> true);
+        channel.io(5, 2, 1000);
+        assert reject(channel, 5, 1010).contains("强制解除打开");
+        channel.io(5, 4, 1020); // The overload-release input is a different signal.
+        assert !reject(channel, 5, 1021).contains("强制解除打开");
+        channel.alarm(0x85, 5, 1030);
+        String all = reject(channel, 5, 1040);
+        for (String flag : new String[]{"强制解除打开", "过卷", "超载", "P1大腔异常", "P2小腔异常"})
+            assert all.contains(flag);
+        assert reject(channel, 5, 1331).contains("0.8 秒");
+        channel.alarm(128, 0, 1340);
+        channel.io(3, 0, 1350);
+        assert !reject(channel, 6, 1360).contains("强制解除打开");
+        channel.alarm(4, 1, 1370);
+        channel.stop();
+        channel.io(3, 0, 1380);
+        assert reject(channel, 6, 1390).contains("0.8 秒");
+        System.out.println("sample rejection PDO hints, freshness, arm change, stop: PASS");
+    }
+
     public static void main(String[] args) throws Exception {
+        diagnosticHints();
         CalibrationIntegration t = new CalibrationIntegration(args[0]);
         try {
             t.models();

@@ -56,6 +56,10 @@ final class CalibrationLink {
     private final int[] headerWords = new int[11], point = new int[6];
     private int arm, index, nonce, sub, echo, candidate;
     private long lastArm, start, sent;
+    // Recent PDOs supply diagnostic hints only. The firmware decides whether to latch.
+    private long forceAt = -1, alarmAt = -1;
+    private int alarmBits, pressureBits;
+    private boolean forced;
     private boolean capture, verify, commitSent;
     private Header expected, header;
 
@@ -81,11 +85,26 @@ final class CalibrationLink {
     void section(int state, long now) {
         int next = state == 5 ? 5 : state == 3 ? 6 : 0;
         if (busy() && (currentArm(now) != next || next == 0)) fail("臂节改变或信号中断");
+        if (currentArm(now) != next || next == 0) forceAt = alarmAt = -1;
         arm = next;
         lastArm = now;
     }
 
+    void io(int state, int flags, long now) {
+        section(state, now);
+        forced = (flags & 2) != 0;
+        forceAt = now;
+    }
+
+    void alarm(int faults, int pressures, long now) {
+        if (currentArm(now) == 0) return;
+        alarmBits = faults;
+        pressureBits = pressures;
+        alarmAt = now;
+    }
+
     void stop() {
+        forceAt = alarmAt = -1;
         arm = 0;
         if (busy()) fail("已离开标定页");
     }
@@ -141,7 +160,7 @@ final class CalibrationLink {
         if (!busy() || d == null || d.length != 8 || (d[1] & 255) != (index & 255) ||
                 (d[2] & 255) != (index >> 8) || (d[3] & 255) != sub) return;
         int value = (d[4] & 255) | ((d[5] & 255) << 8) | ((d[6] & 255) << 16) | (d[7] << 24);
-        if ((d[0] & 255) == 0x80) { fail(reason(value)); return; }
+        if ((d[0] & 255) == 0x80) { fail(reason(value, now)); return; }
         if (d[0] != 0x60) { fail("应答命令错误"); return; }
         if (sub == 0 || sub == 0x10 || sub == 0x20 || sub == 0x21) {
             if (value != echo) { fail("控制器回显与请求不一致"); return; }
@@ -180,12 +199,25 @@ final class CalibrationLink {
         }
     }
 
-    private static String reason(int code) {
+    private String sampleHint(long now) {
+        boolean recent = alarmAt >= 0 && now >= alarmAt && now - alarmAt <= 300;
+        StringBuilder flags = new StringBuilder();
+        if ((forceAt >= 0 && now >= forceAt && now - forceAt <= 300 && forced)
+                || (recent && (alarmBits & 128) != 0)) flags.append("强制解除打开 ");
+        if (recent && (alarmBits & 4) != 0) flags.append("过卷 ");
+        if (recent && (alarmBits & 1) != 0) flags.append("超载 ");
+        if (recent && (pressureBits & 3) != 0) flags.append("P1大腔异常 ");
+        if (recent && (pressureBits & 12) != 0) flags.append("P2小腔异常 ");
+        if (flags.length() > 0) return "控制器拒绝 · 最近报文显示 " + flags + "请停机排查";
+        return "控制器拒绝 · 检查强制解除、过卷、传感器、额定和预警，采样需连续稳定 0.8 秒";
+    }
+
+    private String reason(int code, long now) {
         String s;
         switch (code) {
             case 0x08000021: s = "会话失效，请重新读回"; break;
             case 0x08000022: s = "臂节、车型或工况不支持"; break;
-            case 0x08000023: s = "未稳定、传感器异常、额定无效或处于预警"; break;
+            case 0x08000023: s = sampleHint(now); break;
             case 0x06060000: s = "控制器存储或校验异常"; break;
             case 0x05040005: s = "存储已满，保留原参数"; break;
             case 0x06090030: s = "增益或偏置超出范围"; break;

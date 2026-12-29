@@ -24,7 +24,7 @@ public class CalibActivity extends BaseActivity {
 
     @Override protected boolean acceptsCanFrame(int id, int dlc, boolean extended) {
         switch (id - AppData.nodeID) {
-            case 0x190: case 0x1a0: case 0x1b0: case 0x1f0: case 0x290: case 0x580:
+            case 0x190: case 0x1a0: case 0x1b0: case 0x1f0: case 0x290: case 0x2d0: case 0x580:
                 return !extended && dlc == 8;
             default: return true;
         }
@@ -529,9 +529,18 @@ public class CalibActivity extends BaseActivity {
 
     private static long now() { return android.os.SystemClock.elapsedRealtime(); }
 
+    @Override public void getFaultAlarm(byte[] d) {
+        if (d == null || d.length != 8) return;
+        super.getFaultAlarm(d);
+        if (!foreground) return;
+        final int faults = d[0] & 255, pressures = d[2] & 255;
+        final long time = now();
+        ui.post(() -> { if (foreground) link.alarm(faults, pressures, time); });
+    }
+
     @Override public void getCanData_1F4(byte[] d) {
         if (!foreground || d == null || d.length != 8) return;
-        final int state = d[7] & 255;
+        final int state = d[7] & 255, flags = d[4] & 255;
         final long time = now();
         ui.post(() -> {
             if (!foreground) return;
@@ -540,7 +549,7 @@ public class CalibActivity extends BaseActivity {
                 link.stop();
                 showArm();
             }
-            link.section(state, time);
+            link.io(state, flags, time);
             showArm();
         });
     }
