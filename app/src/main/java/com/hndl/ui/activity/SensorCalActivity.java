@@ -33,6 +33,10 @@ public class SensorCalActivity extends BaseActivity {
     private int pendingSub = 0;
     private int[] pendingVals;
     private long pendingAt;
+    private int readSub = 0;
+    private int[] readVals = new int[5];
+    private long readAt;
+    private TextView tvEcho;
 
     @Override public void initView() {}
     @Override public void initData() {}
@@ -52,8 +56,15 @@ public class SensorCalActivity extends BaseActivity {
     @Override public void getCanData_584(byte[] d) {
         if (d == null || d.length != 8 || d[1] != (byte) 0xd7 || d[2] != 0x20) return;
         final int cmd = d[0] & 255, sub = d[3] & 255;
+        final int val = (d[4] & 255) | ((d[5] & 255) << 8) | ((d[6] & 255) << 16) | (d[7] << 24);
         ui.post(new Runnable() {
             @Override public void run() {
+                if (readSub != 0 && sub == readSub) {
+                    if (cmd == 0x80) { readSub = 0; echo("控制器回读失败(固件需含20D7读)"); return; }
+                    readVals[sub - 1] = val;
+                    if (sub < 5) { sendRead(sub + 1); } else { readSub = 0; showEcho(); }
+                    return;
+                }
                 if (sub != pendingSub) return;
                 if (cmd == 0x80) {
                     pendingSub = 0;
@@ -63,7 +74,7 @@ public class SensorCalActivity extends BaseActivity {
                     return;
                 }
                 if (sub < 5) { sendSub(sub + 1); }
-                else { pendingSub = 0; result("已保存到控制器Flash，断电不丢", false); }
+                else { pendingSub = 0; result("已保存到控制器Flash，断电不丢", false); startRead(); }
             }
         });
     }
@@ -106,13 +117,13 @@ public class SensorCalActivity extends BaseActivity {
         root.addView(row(tvLenRaw, tvAngRaw));
 
         root.addView(label("拉线标定：基本臂缩到位录AD，全伸录AD"));
-        etBasicAd = input("基本臂AD", "1016");
+        etBasicAd = input("基本臂AD", "");
         etBasicLen = input("基本臂长m", "8.8");
         root.addView(row(label("基本臂"), etBasicAd, etBasicLen,
                 button("录当前AD", new View.OnClickListener() {
                     @Override public void onClick(View v) { fill(etBasicAd, liveLenRaw, lenAt); }
                 })));
-        etFullAd = input("全伸AD", "3523");
+        etFullAd = input("全伸AD", "");
         etFullLen = input("全伸臂长m", "40.0");
         root.addView(row(label("全伸"), etFullAd, etFullLen,
                 button("录当前AD", new View.OnClickListener() {
@@ -137,16 +148,26 @@ public class SensorCalActivity extends BaseActivity {
         }));
         tvResult = label("");
         root.addView(tvResult);
+        tvEcho = label("控制器当前标定：读取中…");
+        root.addView(tvEcho);
+        root.addView(button("回读控制器标定", new View.OnClickListener() {
+            @Override public void onClick(View v) { startRead(); }
+        }));
 
         ScrollView sv = new ScrollView(this);
         sv.addView(root);
         setContentView(sv);
+        startRead();
 
         ui.postDelayed(new Runnable() {
             @Override public void run() {
                 long now = SystemClock.elapsedRealtime();
                 tvLenRaw.setText("当前拉线AD：" + (liveLenRaw >= 0 && now - lenAt < 2000 ? liveLenRaw : "--"));
                 tvAngRaw.setText("当前角度AD：" + (liveAngRaw >= 0 && now - angAt < 2000 ? liveAngRaw : "--"));
+                if (readSub != 0 && now - readAt > 3000) {
+                    readSub = 0;
+                    echo("控制器回读无响应(固件需含20D7读)，请刷最新控制器");
+                }
                 if (pendingSub != 0 && now - pendingAt > 3000) {
                     pendingSub = 0;
                     result("控制器无响应，请检查连接和固件版本", true);
@@ -154,6 +175,33 @@ public class SensorCalActivity extends BaseActivity {
                 ui.postDelayed(this, 500);
             }
         }, 500);
+    }
+
+    private void echo(String s) { if (tvEcho != null) tvEcho.setText(s); }
+
+    private void startRead() { if (pendingSub == 0) sendRead(1); }
+
+    private void sendRead(int sub) {
+        readSub = sub;
+        readAt = SystemClock.elapsedRealtime();
+        byte[] frame = {0x43, (byte) 0xd7, 0x20, (byte) sub, 0, 0, 0, 0};
+        boolean ok = AppData.canSerialManager.sendBytes(
+                constructSerialData((byte) 0x35, 0x600 + AppData.nodeID, frame));
+        if (!ok) { readSub = 0; echo("回读发送失败，请检查串口和CAN"); }
+    }
+
+    private void showEcho() {
+        int lenK = readVals[0], lenC = readVals[1], angK = readVals[2], angC = readVals[3], veh = readVals[4];
+        if (lenK <= 0 || angK <= 0) { echo("控制器当前标定：系数异常 len_k=" + lenK + " ang_k=" + angK); return; }
+        long basicAd = Math.round((880.0 - lenC) * 10000.0 / lenK);
+        long fullAd = Math.round((4000.0 - lenC) * 10000.0 / lenK);
+        long zeroAd = Math.round(-angC * 1000.0 / angK);
+        etBasicAd.setText(Long.toString(basicAd));
+        etFullAd.setText(Long.toString(fullAd));
+        etZeroAd.setText(Long.toString(zeroAd));
+        echo("控制器当前标定" + (veh == 0 ? "(未存Flash,车型表默认)" : "(已存Flash 车型" + veh + ")")
+                + "：基本AD≈" + basicAd + " 全伸AD≈" + fullAd + " 水平AD≈" + zeroAd
+                + " len_k=" + lenK + " len_c=" + lenC + " ang_k=" + angK + " ang_c=" + angC);
     }
 
     private void fill(EditText e, int raw, long at) {
