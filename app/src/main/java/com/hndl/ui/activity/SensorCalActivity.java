@@ -55,7 +55,13 @@ public class SensorCalActivity extends BaseActivity {
         ui.post(new Runnable() {
             @Override public void run() {
                 if (sub != pendingSub) return;
-                if (cmd == 0x80) { pendingSub = 0; result("控制器拒绝保存，请检查固件版本", true); return; }
+                if (cmd == 0x80) {
+                    pendingSub = 0;
+                    long code = (d[4] & 255L) | ((d[5] & 255L) << 8) |
+                            ((d[6] & 255L) << 16) | ((d[7] & 255L) << 24);
+                    result(String.format("控制器拒绝保存 sub=%d abort=0x%08X", sub, code), true);
+                    return;
+                }
                 if (sub < 5) { sendSub(sub + 1); }
                 else { pendingSub = 0; result("已保存到控制器Flash，断电不丢", false); }
             }
