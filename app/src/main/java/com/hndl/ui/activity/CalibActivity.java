@@ -17,14 +17,14 @@ public class CalibActivity extends BaseActivity {
     private int stage = 1;
     private String plan = "";
     private String pk(String k) { return "s" + stage + "_" + plan + k; }
-    private volatile String liveLen="",liveAng="",liveP1="",liveP2="",liveAw="",liveMw="",livePct="";
+    private volatile String liveLen="",liveAng="",liveP1="",liveP2="",liveAw="",liveMw="",livePct="",liveAmp="";
     private volatile long lengthAt, angleAt, pressureAt, weightAt;
     @Override public void initView() {}
     @Override public void initData() {}
 
     @Override protected boolean acceptsCanFrame(int id, int dlc, boolean extended) {
         switch (id - AppData.nodeID) {
-            case 0x190: case 0x1a0: case 0x1b0: case 0x1f0: case 0x290: case 0x2d0: case 0x580:
+            case 0x190: case 0x1a0: case 0x1b0: case 0x1f0: case 0x290: case 0x2a0: case 0x2d0: case 0x580:
                 return !extended && dlc == 8;
             default: return true;
         }
@@ -52,6 +52,9 @@ public class CalibActivity extends BaseActivity {
         liveAw = CalibrationFit.decimal((short)u16(d, 2));
         livePct = u16(d, 0) > 0 ? CalibrationFit.decimal(u16(d, 4)) + "%" : "无效";
         weightAt = now();
+    }
+    @Override public void getCanData_2A4(byte[] d) {
+        liveAmp = CalibrationFit.decimal((short)u16(d, 0));
     }
     // {臂节,臂长m,角度,砝码t} 五节100行+六节58行
     private static final float[][] DEFAULT_ROWS = {
@@ -221,6 +224,7 @@ public class CalibActivity extends BaseActivity {
     private SharedPreferences sp;
     private ScrollView sv;
     private TextView tvHead;
+    private TextView tvLiveBar;
     private TextView tvCount;
     private TextView[][] rowCells;
     private java.util.List<Integer> rowOrder;
@@ -371,6 +375,12 @@ public class CalibActivity extends BaseActivity {
         tvCalState.setTextSize(tableSize(18));
         tvCalState.setPadding(8, 4, 8, 8);
         root.addView(tvCalState);
+        tvLiveBar = new TextView(this);
+        tvLiveBar.setTextSize(24);
+        tvLiveBar.setTextColor(Color.rgb(255,196,0));
+        tvLiveBar.setPadding(8, 6, 8, 6);
+        tvLiveBar.setText("实时 臂长-- 角度-- 幅度-- 重量--");
+        root.addView(tvLiveBar);
         state("第 " + stage + " 轮 · 请先读回当前到位臂节。各臂节砝码 0 为空钩，钩重另计。旧记录及导入行仅供查看", false);
         showArm();
         LinearLayout rowsBox = new LinearLayout(this); rowsBox.setOrientation(LinearLayout.VERTICAL);
@@ -636,6 +646,10 @@ public class CalibActivity extends BaseActivity {
                     "实时 臂长" + liveLen + "m 角度" + liveAng + "° P1大腔AD " + liveP1 + " P2小腔AD " + liveP2 +
                     "\n实重" + liveAw + "t 额定" + liveMw + " 力矩" + livePct + "（采样以控制器快照为准）";
             if (!preview.contentEquals(tvHead.getText())) tvHead.setText(preview);
+            String bar = last == 0 || now() - last > 1000 ? "实时数据不完整或已过期" :
+                    "实时 臂长" + liveLen + "m  角度" + liveAng + "°  幅度" + liveAmp + "m  重量" + liveAw + "t"
+                    + (recording ? "   ●报文采集中" : "");
+            if (!bar.contentEquals(tvLiveBar.getText())) tvLiveBar.setText(bar);
             ui.postDelayed(this, 200);
         }
     };

@@ -116,6 +116,19 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     private ImageView ivVirtualWallAlarm;
 
     private FrameLayout container1;
+    private TextView tvCaptureBadge;
+    private final Handler captureHandler = new Handler(android.os.Looper.getMainLooper());
+    private final Runnable captureTick = new Runnable() {
+        @Override public void run() {
+            boolean recording = AppData.canSerialManager.recorder.phase()
+                    != com.hndl.ui.server.CanRecorder.Phase.IDLE;
+            if (tvCaptureBadge != null) {
+                tvCaptureBadge.setVisibility(recording ? View.VISIBLE : View.GONE);
+                if (recording) tvCaptureBadge.setText("● 报文采集中（点此停止/导出）");
+            }
+            captureHandler.postDelayed(this, 500);
+        }
+    };
     private HomeExactView homeExactView; // Vue 首页 1:1 复刻 UI，不碰数据层
 
     private Timer timerDate = new Timer();
@@ -453,11 +466,28 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         openAhd();
         isAhdOne=true;
         startDisplayAlarmInfo();
+        if (tvCaptureBadge == null) {
+            tvCaptureBadge = new TextView(this);
+            tvCaptureBadge.setTextSize(18);
+            tvCaptureBadge.setTextColor(android.graphics.Color.WHITE);
+            tvCaptureBadge.setBackgroundColor(android.graphics.Color.rgb(183, 28, 28));
+            tvCaptureBadge.setPadding(24, 10, 24, 10);
+            tvCaptureBadge.setVisibility(View.GONE);
+            tvCaptureBadge.setOnClickListener(v -> CanCaptureDialog.open(this));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = 8;
+            ((android.view.ViewGroup) getWindow().getDecorView()).addView(tvCaptureBadge, lp);
+        }
+        captureHandler.removeCallbacks(captureTick);
+        captureHandler.post(captureTick);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        captureHandler.removeCallbacks(captureTick);
         closeCamera();
     }
 
