@@ -651,6 +651,7 @@ public class CalibActivity extends BaseActivity {
                     + (recording ? "   ●报文采集中" : "");
             bar += "\n" + AppData.canSerialManager.recorder.adcLabel(visibleArm);
             bar += "\n" + AppData.canSerialManager.recorder.diagBLabel(visibleArm);
+            bar += "\n" + AppData.canSerialManager.recorder.diagDLabel(visibleArm);
             if (!bar.contentEquals(tvLiveBar.getText())) tvLiveBar.setText(bar);
             ui.postDelayed(this, 200);
         }

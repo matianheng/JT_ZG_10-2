@@ -84,16 +84,25 @@ public final class CanRecorder {
         return t.label;
     }
 
-    // B-candidate diagnostic parallel value in spare frame 0x2C8.
+    // B-candidate / B+D-lever diagnostic parallel values in spare frame
+    // 0x2C8, alternating (flag 0xB1 / 0xD1, each about every 200ms).
     // Display/record only; never feeds protection, alarm or calibration.
     private volatile Trace diagB;
+    private volatile Trace diagD;
 
     public String diagBLabel(int arm) {
-        Trace t = diagB;
-        if (t == null) return "B候选诊断 等待诊断帧";
+        return diagLabel(diagB, arm, "B候选诊断");
+    }
+
+    public String diagDLabel(int arm) {
+        return diagLabel(diagD, arm, "B+D力臂诊断");
+    }
+
+    private String diagLabel(Trace t, int arm, String name) {
+        if (t == null) return name + " 等待诊断帧";
         long age = clock.getAsLong() - t.time;
-        if (age < 0 || age >= 500_000_000L) return "B候选诊断 已过期";
-        if (arm <= 0 || arm != t.arm) return "B候选诊断 等待臂节同步";
+        if (age < 0 || age >= 500_000_000L) return name + " 已过期";
+        if (arm <= 0 || arm != t.arm) return name + " 等待臂节同步";
         return t.label;
     }
 
@@ -142,12 +151,21 @@ public final class CanRecorder {
             for (int i = 0; i < 8; i++) b[i] = pair(data, 14 + 2 * i);
             int bw = (short) (b[0] | (b[1] << 8));
             int p2 = b[2] | (b[3] << 8);
-            String label = b[4] == 0xb1
-                    ? String.format(Locale.US,
-                            "B候选诊断 重量%.2ft  P2候选%.2fMPa（不进保护）",
-                            bw / 100.0, p2 / 100.0)
-                    : "B候选诊断 无效";
-            diagB = new Trace(clock.getAsLong(), b[5], label);
+            if (b[4] == 0xd1 || b[4] == 0xd0) {
+                String label = b[4] == 0xd1
+                        ? String.format(Locale.US,
+                                "B+D力臂诊断 重量%.2ft  P2候选%.2fMPa（不进保护）",
+                                bw / 100.0, p2 / 100.0)
+                        : "B+D力臂诊断 无效";
+                diagD = new Trace(clock.getAsLong(), b[5], label);
+            } else {
+                String label = b[4] == 0xb1
+                        ? String.format(Locale.US,
+                                "B候选诊断 重量%.2ft  P2候选%.2fMPa（不进保护）",
+                                bw / 100.0, p2 / 100.0)
+                        : "B候选诊断 无效";
+                diagB = new Trace(clock.getAsLong(), b[5], label);
+            }
         } else if (idLo == 0xb8 && idHi == 2) {
             int[] head = traceHead;
             if (head == null) return;
