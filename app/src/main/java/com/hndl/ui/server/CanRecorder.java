@@ -84,27 +84,55 @@ public final class CanRecorder {
         return t.label;
     }
 
-    private static String adcPair(byte[] data, int i) {
-        int mid = pair(data, i + 2);
-        return (pair(data, i) | ((mid & 15) << 8)) + "/" +
-                ((mid >> 4) | (pair(data, i + 4) << 4));
+    private static String adcPair(int[] t, int i) {
+        return (t[i] | ((t[i + 1] & 15) << 8)) + "/" +
+                ((t[i + 1] >> 4) | (t[i + 2] << 4));
+    }
+
+    // First half of the split diagnostic (0x1C8 bytes 0-3), awaiting 0x2B8.
+    private int[] traceHead;
+    private long traceHeadTime;
+
+    private void traceDone(int[] t) {
+        int tag = t[0], flags = t[1];
+        if (tag != 0xd5 && tag != 0xd6 && tag != 0xd0) return;
+        String label = "本机ADC P1/P2  当次 " + adcPair(t, 2);
+        if ((flags & 96) != 0) label += "  采样异常" +
+                ((flags & 32) != 0 ? " P1" : "") + ((flags & 64) != 0 ? " P2" : "");
+        else if ((flags & 128) == 0) label += "  均值准备中";
+        else label += "  16次均值 " + adcPair(t, 5);
+        trace = new Trace(clock.getAsLong(), tag & 15, label);
     }
 
     void receive(byte[] data) {
         offer(data, 0x36);
-        // CAN2, standard 0x7A4. Keep live diagnostics available outside recording.
+        // CAN2. The gateway whitelists IDs, so 0x7A4 never reaches the
+        // screen (verified on vehicle 2026-12-31): the 8 diagnostic bytes
+        // ride in spare bytes 0-3 of 0x1C8 (head) and 0x2B8 (tail).
+        // 0x7A4 is still accepted for bench direct-CAN use.
         if (data == null || data.length != 33 || data[1] != 0x36 ||
-                hex(data[4]) != 1 || hex(data[5]) != 8 || pair(data, 6) != 0xa4 ||
-                pair(data, 8) != 7 || pair(data, 10) != 0 || pair(data, 12) != 0 ||
+                hex(data[4]) != 1 || hex(data[5]) != 8 ||
+                pair(data, 10) != 0 || pair(data, 12) != 0 ||
                 !format(data, 0, null)) return;
-        int tag = pair(data, 14), flags = pair(data, 16);
-        if (tag != 0xd5 && tag != 0xd6 && tag != 0xd0) return;
-        String label = "本机ADC P1/P2  当次 " + adcPair(data, 18);
-        if ((flags & 96) != 0) label += "  采样异常" +
-                ((flags & 32) != 0 ? " P1" : "") + ((flags & 64) != 0 ? " P2" : "");
-        else if ((flags & 128) == 0) label += "  均值准备中";
-        else label += "  16次均值 " + adcPair(data, 24);
-        trace = new Trace(clock.getAsLong(), tag & 15, label);
+        int idLo = pair(data, 6), idHi = pair(data, 8);
+        if (idLo == 0xa4 && idHi == 7) {
+            int[] t = new int[8];
+            for (int i = 0; i < 8; i++) t[i] = pair(data, 14 + 2 * i);
+            traceDone(t);
+        } else if (idLo == 0xc8 && idHi == 1) {
+            int[] head = new int[8];
+            for (int i = 0; i < 4; i++) head[i] = pair(data, 14 + 2 * i);
+            traceHead = head;
+            traceHeadTime = clock.getAsLong();
+        } else if (idLo == 0xb8 && idHi == 2) {
+            int[] head = traceHead;
+            if (head == null) return;
+            long age = clock.getAsLong() - traceHeadTime;
+            if (age < 0 || age >= 500_000_000L) return;
+            for (int i = 0; i < 4; i++) head[4 + i] = pair(data, 14 + 2 * i);
+            traceHead = null;
+            traceDone(head);
+        }
     }
 
     void sent(byte[] data, int queuedBytes) {
