@@ -84,6 +84,19 @@ public final class CanRecorder {
         return t.label;
     }
 
+    // B-candidate diagnostic parallel value in spare frame 0x2C8.
+    // Display/record only; never feeds protection, alarm or calibration.
+    private volatile Trace diagB;
+
+    public String diagBLabel(int arm) {
+        Trace t = diagB;
+        if (t == null) return "B候选诊断 等待诊断帧";
+        long age = clock.getAsLong() - t.time;
+        if (age < 0 || age >= 500_000_000L) return "B候选诊断 已过期";
+        if (arm <= 0 || arm != t.arm) return "B候选诊断 等待臂节同步";
+        return t.label;
+    }
+
     private static String adcPair(int[] t, int i) {
         return (t[i] | ((t[i + 1] & 15) << 8)) + "/" +
                 ((t[i + 1] >> 4) | (t[i + 2] << 4));
@@ -124,6 +137,17 @@ public final class CanRecorder {
             for (int i = 0; i < 4; i++) head[i] = pair(data, 14 + 2 * i);
             traceHead = head;
             traceHeadTime = clock.getAsLong();
+        } else if (idLo == 0xc8 && idHi == 2) {
+            int[] b = new int[8];
+            for (int i = 0; i < 8; i++) b[i] = pair(data, 14 + 2 * i);
+            int bw = (short) (b[0] | (b[1] << 8));
+            int p2 = b[2] | (b[3] << 8);
+            String label = b[4] == 0xb1
+                    ? String.format(Locale.US,
+                            "B候选诊断 重量%.2ft  P2候选%.2fMPa（不进保护）",
+                            bw / 100.0, p2 / 100.0)
+                    : "B候选诊断 无效";
+            diagB = new Trace(clock.getAsLong(), b[5], label);
         } else if (idLo == 0xb8 && idHi == 2) {
             int[] head = traceHead;
             if (head == null) return;

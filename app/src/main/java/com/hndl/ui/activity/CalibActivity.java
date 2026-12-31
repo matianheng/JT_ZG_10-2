@@ -650,6 +650,7 @@ public class CalibActivity extends BaseActivity {
                     "实时 臂长" + liveLen + "m  角度" + liveAng + "°  幅度" + liveAmp + "m  重量" + liveAw + "t"
                     + (recording ? "   ●报文采集中" : "");
             bar += "\n" + AppData.canSerialManager.recorder.adcLabel(visibleArm);
+            bar += "\n" + AppData.canSerialManager.recorder.diagBLabel(visibleArm);
             if (!bar.contentEquals(tvLiveBar.getText())) tvLiveBar.setText(bar);
             ui.postDelayed(this, 200);
         }
