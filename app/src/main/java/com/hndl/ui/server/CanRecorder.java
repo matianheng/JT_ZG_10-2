@@ -72,7 +72,49 @@ public final class CanRecorder {
         if (phase == Phase.RECORDING || phase == Phase.STARTING) phase = Phase.SAVING;
     }
 
-    void receive(byte[] data) { offer(data, 0x36); }
+    private static final class Trace {
+        final long time;
+        final int arm;
+        final String label;
+        Trace(long time, int arm, String label) {
+            this.time = time;
+            this.arm = arm;
+            this.label = label;
+        }
+    }
+    private volatile Trace trace;
+
+    public String adcLabel(int arm) {
+        Trace t = trace;
+        if (t == null) return "本机ADC 等待诊断帧";
+        long age = clock.getAsLong() - t.time;
+        if (age < 0 || age >= 500_000_000L) return "本机ADC 已过期";
+        if (arm <= 0 || arm != t.arm) return "本机ADC 等待臂节同步";
+        return t.label;
+    }
+
+    private static String adcPair(byte[] data, int i) {
+        int mid = pair(data, i + 2);
+        return (pair(data, i) | ((mid & 15) << 8)) + "/" +
+                ((mid >> 4) | (pair(data, i + 4) << 4));
+    }
+
+    void receive(byte[] data) {
+        offer(data, 0x36);
+        // CAN2, standard 0x7A4. Keep live diagnostics available outside recording.
+        if (data == null || data.length != 33 || data[1] != 0x36 ||
+                hex(data[4]) != 1 || hex(data[5]) != 8 || pair(data, 6) != 0xa4 ||
+                pair(data, 8) != 7 || pair(data, 10) != 0 || pair(data, 12) != 0 ||
+                !format(data, 0, null)) return;
+        int tag = pair(data, 14), flags = pair(data, 16);
+        if (tag != 0xd5 && tag != 0xd6 && tag != 0xd0) return;
+        String label = "本机ADC P1/P2  当次 " + adcPair(data, 18);
+        if ((flags & 96) != 0) label += "  采样异常" +
+                ((flags & 32) != 0 ? " P1" : "") + ((flags & 64) != 0 ? " P2" : "");
+        else if ((flags & 128) == 0) label += "  均值准备中";
+        else label += "  16次均值 " + adcPair(data, 24);
+        trace = new Trace(clock.getAsLong(), tag & 15, label);
+    }
 
     void sent(byte[] data, int queuedBytes) {
         // enqueue_once returns zero on queue-full. A 0x35 response is not another Tx.
@@ -200,6 +242,7 @@ public final class CanRecorder {
         int id = raw & 0x7fffffff;
         if (id > (extended ? 0x1fffffff : 0x7ff)) return false;
 
+        if (row == null) return true; // validation only
         row.append("   ").append(micros / 1_000_000).append('.');
         long us = micros % 1_000_000;
         for (int d = 100000; d >= 1; d /= 10) row.append((char) ('0' + us / d % 10));

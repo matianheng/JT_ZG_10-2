@@ -33,6 +33,20 @@ public final class CanRecorderTest {
         return p;
     }
 
+    private static byte[] trace(int bus, int tag, int flags) {
+        byte[] p = packet(0x36, bus, 0x7a4, 8, 8);
+        int[] bytes = {tag,flags,24,209,12,24,209,12};
+        for (int i = 0; i < 8; i++) {
+            p[14+2*i] = digit(bytes[i]);
+            p[15+2*i] = digit(bytes[i] >> 4);
+        }
+        int sum = 0;
+        for (int i = 1; i < 30; i++) sum += p[i];
+        p[31] = digit(sum);
+        p[32] = digit(sum >> 4);
+        return p;
+    }
+
     private static void await(CanRecorder r, CanRecorder.Phase expected) throws Exception {
         long until = System.nanoTime() + 10_000_000_000L;
         while (r.phase() != expected && System.nanoTime() < until) Thread.sleep(5);
@@ -47,6 +61,28 @@ public final class CanRecorderTest {
 
     public static void main(String[] args) throws Exception {
         File root = new File(args[0]);
+        AtomicLong time = new AtomicLong();
+        CanRecorder diag = new CanRecorder(time::get);
+        diag.receive(trace(0, 0xd6, 143));
+        assert diag.adcLabel(6).contains("等待诊断");
+        diag.receive(trace(1, 0xd5, 0));
+        assert diag.adcLabel(5).contains("准备中");
+        diag.receive(trace(1, 0xd5, 64));
+        assert diag.adcLabel(5).endsWith("异常 P2");
+        assert diag.adcLabel(6).contains("同步");
+        File capture = new File(root, "adc");
+        assert diag.start(capture);
+        await(diag, RECORDING);
+        diag.receive(trace(1, 0xd6, 143));
+        assert diag.adcLabel(6).contains("当次 280/205  16次均值 280/205");
+        diag.stop();
+        await(diag, IDLE);
+        assert rows(capture).get(4).endsWith("7A4  Rx   d 8 D6 8F 18 D1 0C 18 D1 0C");
+        time.set(500_000_000L);
+        byte[] broken = trace(1, 0xd6, 143);
+        broken[31] ^= 1;
+        diag.receive(broken);
+        assert diag.adcLabel(6).contains("过期");
         File first = new File(root, "sample");
         AtomicLong nanos = new AtomicLong();
         CanRecorder r = new CanRecorder(nanos::get);
