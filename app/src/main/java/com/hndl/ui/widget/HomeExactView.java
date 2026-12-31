@@ -134,7 +134,7 @@ public class HomeExactView extends View {
         float engineRpm, oilPressure, coolantTemp, fuelLevel, counterweight;
         float reeving = 2;
         String legState = "", workArm = "", faultText = "";
-        boolean faultVisible, danger, busFailure, muted;
+        boolean faultVisible, danger, busFailure, muted, invalidLoad;
         int alarmCount;
         boolean hasCounterweight;
     }
@@ -169,6 +169,7 @@ public class HomeExactView extends View {
         d.loadPercent = parseNum(tvText(R.id.tv_moment_percentage), 0);
         d.weight = parseNum(tvText(R.id.tv_actual_weight), 0);
         d.rated = parseNum(tvText(R.id.tv_frontal_weight), 0);
+        d.invalidLoad = d.rated <= 0;
         d.radius = parseNum(tvText(R.id.tv_amplitude), 0);
         d.height = parseNum(tvText(R.id.tv_height), 0);
         d.boomLength = parseNum(tvText(R.id.tv_length), 0);
@@ -198,6 +199,13 @@ public class HomeExactView extends View {
             d.muted = AppData.getInstance().voiceState != 0;
             d.alarmCount = AppData.mAlarmingList == null ? 0 : AppData.mAlarmingList.size();
         } catch (Exception ignored) { }
+        if (d.invalidLoad) {
+            d.danger = true;
+            if (!d.faultVisible) {
+                d.faultText = "额定或力矩数据无效，请停止作业";
+                d.faultVisible = true;
+            }
+        }
         return d;
     }
 
@@ -730,7 +738,7 @@ public class HomeExactView extends View {
         textHalo(c, "-- m", sx(925), sy(685), 85 * s, tDim, true, Paint.Align.CENTER, halo, 5 * s);
         c.restore();
         // 吊重标签
-        int pctState = d.loadPercent >= 100 ? 2 : d.loadPercent >= 90 ? 1 : 0;
+        int pctState = d.invalidLoad || d.loadPercent >= 100 ? 2 : d.loadPercent >= 90 ? 1 : 0;
         line(c, sx(1424), sy(604), sx(1424), sy(634), dashCol, 2.2f * s, true);
         float tagX = sx(1174), tagY = sy(642), tagW = 500 * s, tagH = 176 * s;
         p.setStyle(Paint.Style.STROKE); p.setShader(null); p.setColor(0xFF64748B); p.setStrokeWidth(7 * s);
@@ -739,11 +747,11 @@ public class HomeExactView extends View {
         strokeRoundRect(c, tagX, tagY, tagX + tagW, tagY + tagH, 14 * s,
                 pctState == 2 ? 0xFFEF4444 : pctState == 1 ? 0xFFF59E0B : 0xFF94A3B8, 3.2f * s);
         text(c, "当前载重", sx(1210), sy(710), 36 * s, 0xFF64748B, true, Paint.Align.LEFT);
-        text(c, f1(d.weight) + " t", sx(1646), sy(722), 87 * s,
+        text(c, d.invalidLoad ? "--" : f1(d.weight) + " t", sx(1646), sy(722), 87 * s,
                 pctState == 2 ? 0xFFDC2626 : pctState == 1 ? 0xFFD97706 : 0xFF1E293B, true, Paint.Align.RIGHT);
         line(c, sx(1202), sy(746), sx(1646), sy(746), 0xB394A3B8, 2.4f * s, false);
         text(c, "额定载重", sx(1210), sy(798), 36 * s, 0xFF64748B, true, Paint.Align.LEFT);
-        text(c, f1(d.rated) + " t", sx(1646), sy(804), 72 * s, 0xFF1E293B, true, Paint.Align.RIGHT);
+        text(c, d.invalidLoad ? "无效" : f1(d.rated) + " t", sx(1646), sy(804), 72 * s, 0xFF1E293B, true, Paint.Align.RIGHT);
         // 配重+后移
         line(c, sx(38), sy(1110), sx(300), sy(1075), dashCol, 2.2f * s, false);
         float cwX = sx(-322), cwY = sy(1006);
@@ -806,7 +814,7 @@ public class HomeExactView extends View {
 
     private void drawLoadBarsOverlay(Canvas c, Data d, float craneX, float mainY) {
         float x = craneX + 10, y = mainY + 16;
-        drawSegRow(c, x, y, "载荷率", d.loadPercent, 100f, pctLevel(d.loadPercent), f1(d.loadPercent).replace(".0", "") + "%", true);
+        drawSegRow(c, x, y, "载荷率", d.loadPercent, 100f, d.invalidLoad ? 3 : pctLevel(d.loadPercent), d.invalidLoad ? "无效" : f1(d.loadPercent).replace(".0", "") + "%", true);
         float ratio = (d.radius - RADIUS_MIN) / (RADIUS_MAX - RADIUS_MIN);
         int lvl = d.radius > RADIUS_MAX || d.radius < RADIUS_MIN ? 3
                 : (RADIUS_MAX - d.radius <= 2 || d.radius <= RADIUS_MIN + 1) ? 2 : 0;
@@ -913,10 +921,10 @@ public class HomeExactView extends View {
         float ringY = y + (h - envH - 81) / 2f;
         float totalW = 86 * 2 + 32;
         float ringX = x + (w - totalW) / 2f;
-        int ringColor = d.loadPercent >= 100 ? 0xFFEF4444 : d.loadPercent >= 90 ? 0xFFF59E0B : 0xFF22C55E;
+        int ringColor = d.invalidLoad || d.loadPercent >= 100 ? 0xFFEF4444 : d.loadPercent >= 90 ? 0xFFF59E0B : 0xFF22C55E;
         gauge(c, ringX + 43, ringY + 81 * 0.52f, 40.5f, d.loadPercent / 100f, ringColor,
                 new int[][]{{1000, track()}}, "载荷率",
-                (d.loadPercent == Math.floor(d.loadPercent) ? String.valueOf((int) d.loadPercent) : f1(d.loadPercent)) + "%", 19);
+                d.invalidLoad ? "无效" : (d.loadPercent == Math.floor(d.loadPercent) ? String.valueOf((int) d.loadPercent) : f1(d.loadPercent)) + "%", 19);
         float domain = RADIUS_MAX + 2;
         int rState = (d.radius > RADIUS_MAX || d.radius < RADIUS_MIN) ? 2
                 : (RADIUS_MAX - d.radius <= 2 || d.radius <= RADIUS_MIN + 1) ? 1 : 0;
@@ -1148,7 +1156,7 @@ public class HomeExactView extends View {
 
     private void drawStatus(Canvas c, Data d, float x, float y, float w, float h) {
         String[] labels = {"幅度", "高度", "长度", "角度", "重量", "二节臂"};
-        String[] vals = {f1(d.radius), f1(d.height), f1(d.boomLength), f1(d.angle), f1(d.weight), "--"};
+        String[] vals = {f1(d.radius), f1(d.height), f1(d.boomLength), f1(d.angle), d.invalidLoad ? "--" : f1(d.weight), "--"};
         String[] units = {"m", "m", "m", "°", "t", "m"};
         float gx = x + 11, gy = y + 6, gw = w - 22, gh = h - 11;
         float cellW = (gw - 5) / 2f, cellH = (gh - 10) / 3f;

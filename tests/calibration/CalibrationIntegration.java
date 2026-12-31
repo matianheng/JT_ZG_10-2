@@ -97,7 +97,7 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
     // The 5-section last point and 6-section second point follow lowering (+35).
     private static final String[][] POSES = {
         {"880 4000 250 290", "880 4000 259 210", "880 5000 256 124", "880 4000 302 124"},
-        {"880 4830 235 210", "1500 4000 279 170", "1500 5000 291 239", "1500 6000 317 247"}
+        {"880 4830 235 210", "1504 4005 279 161", "1504 5000 291 238", "1504 6005 317 247"}
     };
     private static final int[] PAYLOAD = {0, 50, 100, 300};
 
@@ -161,10 +161,18 @@ public final class CalibrationIntegration implements CalibrationLink.Listener {
     }
 
     private void rejectOldSixFixture() throws IOException {
+        // The 8.80 m row has no coverage at this radius. 15.00 must
+        // not acquire a synthetic rating from the adjacent 15.04 m row.
+        String initial = command("WRITES");
+        pose(6, "1500 4000 292 210");
+        begin(true, null, 0);
+        pump();
+        assert snapshot == null && error.contains("0x08000023") : error;
+        assert initial.equals(command("WRITES"));
         // Previously acceptable with the old low-pressure term. Under the new
         // directional model these labels fail held-out validation. Never write them.
-        String[] data = {"880 4830 234 170", "1500 4000 292 210",
-                "1500 5000 292 210", "1500 6000 322 209"};
+        String[] data = {"880 4830 234 170", "1504 4000 292 210",
+                "1504 5000 292 210", "1504 6000 322 209"};
         ArrayList<CalibrationFit.Sample> rows = new ArrayList<>();
         String writes = command("WRITES");
         for (int i = 0; i < data.length; ++i) {

@@ -233,6 +233,7 @@
     <string name="export_to_USB_drive">导出到U盘</string>
     <string name="export_from_wiFi">从网络导出</string>
     <string name="wifi_name">WLAN</string>
+    <string name="sensor_cal_name">传感器标定</string>
     <string name="select_nearby_wifi">选取附近的WLAN</string>
     <string name="connect_to_this_network">是否连接该网络？</string>
     <string name="cancel_saving_this_network">是否取消保存该网络？</string>

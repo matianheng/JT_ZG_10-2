@@ -37,6 +37,15 @@ public final class CanRecorder {
     public Phase phase() { return phase; }
     public long received() { return rx; }
 
+    public String indicator() {
+        switch (phase) {
+            case STARTING: return "正在准备采集";
+            case RECORDING: return dropped == 0 ? "报文采集中" : "报文采集中 · 已丢 " + dropped + " 帧";
+            case SAVING: return "报文保存中";
+            default: return "";
+        }
+    }
+
     public String status() {
         switch (phase) {
             case STARTING: return "正在创建文件…";

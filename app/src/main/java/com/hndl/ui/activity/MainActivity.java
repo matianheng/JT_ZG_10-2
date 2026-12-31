@@ -116,6 +116,33 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
     private ImageView ivVirtualWallAlarm;
 
     private FrameLayout container1;
+    private TextView tvCaptureBadge;
+    private long lastLoadAt;
+    private volatile int loadSession;
+    private boolean loadVisible;
+    private void clearLoad() {
+        canData_294 = null;
+        lastLoadAt = 0;
+        tvMomentPercentage.setText("--");
+        tvFrontalWeight.setText("--");
+        tvActualWeight.setText("--");
+        progressMini.setProgress(0);
+    }
+
+    private final Handler captureHandler = new Handler(android.os.Looper.getMainLooper());
+    private final Runnable captureTick = new Runnable() {
+        @Override public void run() {
+            if (!loadVisible) return;
+            if (lastLoadAt != 0 && android.os.SystemClock.elapsedRealtime() - lastLoadAt >= 1000)
+                clearLoad();
+            String indicator = canSerialManager.recorder.indicator();
+            if (tvCaptureBadge != null) {
+                tvCaptureBadge.setVisibility(indicator.isEmpty() ? View.GONE : View.VISIBLE);
+                if (!indicator.isEmpty()) tvCaptureBadge.setText("● " + indicator + "（点此查看）");
+            }
+            captureHandler.postDelayed(this, 500);
+        }
+    };
     private HomeExactView homeExactView; // Vue 首页 1:1 复刻 UI，不碰数据层
 
     private Timer timerDate = new Timer();
@@ -453,11 +480,32 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         openAhd();
         isAhdOne=true;
         startDisplayAlarmInfo();
+        if (tvCaptureBadge == null) {
+            tvCaptureBadge = new TextView(this);
+            tvCaptureBadge.setTextSize(18);
+            tvCaptureBadge.setTextColor(android.graphics.Color.WHITE);
+            tvCaptureBadge.setBackgroundColor(android.graphics.Color.rgb(183, 28, 28));
+            tvCaptureBadge.setPadding(24, 10, 24, 10);
+            tvCaptureBadge.setVisibility(View.GONE);
+            tvCaptureBadge.setOnClickListener(v -> CanCaptureDialog.open(this));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.BOTTOM | android.view.Gravity.END);
+            lp.bottomMargin = 100;
+            ((android.view.ViewGroup) getWindow().getDecorView()).addView(tvCaptureBadge, lp);
+        }
+        captureHandler.removeCallbacks(captureTick);
+        clearLoad();
+        loadVisible = true;
+        captureHandler.post(captureTick);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        loadVisible = false;
+        loadSession++;
+        captureHandler.removeCallbacks(captureTick);
         closeCamera();
     }
 
@@ -885,24 +933,30 @@ public class MainActivity extends BaseActivity implements View.OnClickListener {
         }
     }
 
-    @Override
-    public void getCanData_294(byte[] canData) {
+    @Override protected boolean acceptsCanFrame(int id, int dlc, boolean extended) {
+        if (id == 0x290 + AppData.nodeID || id == 0x2d0 + AppData.nodeID)
+            return !extended && dlc == 8;
+        return super.acceptsCanFrame(id, dlc, extended);
+    }
+
+    @Override public void getCanData_294(byte[] canData) {
         super.getCanData_294(canData);
-        if (!Arrays.equals(canData, canData_294)) {
-            ThreadUtils.runOnUiThread(() -> {
-                canData_294 = canData;
-                int codeZero = MyUtils.get16Data((byte) canData[0], (byte) canData[1]);
-                tvFrontalWeight.setText(MyUtils.getOneDecimal(codeZero * 0.01) + "");
-
-                int codeTwo = MyUtils.get16Data((byte) canData[2], (byte) canData[3]);
-                tvActualWeight.setText(MyUtils.getOneDecimal(codeTwo * 0.01) + "");
-
-                int codeFour = getInteger(canData[4]) + (getInteger(canData[5]) << 8);
-                double moment_percentage = codeFour * 0.01;
-                tvMomentPercentage.setText(MyUtils.getOneDecimal(moment_percentage) + "%");
-                progressMini.setProgress((int) moment_percentage);
-            });
-        }
+        int session = loadSession;
+        long at = android.os.SystemClock.elapsedRealtime();
+        ThreadUtils.runOnUiThread(() -> {
+            if (!loadVisible || session != loadSession ||
+                    android.os.SystemClock.elapsedRealtime() - at >= 1000) return;
+            lastLoadAt = at;
+            if (Arrays.equals(canData, canData_294)) return;
+            canData_294 = canData;
+            int rated = MyUtils.get16Data(canData[0], canData[1]);
+            int actual = MyUtils.get16Data(canData[2], canData[3]);
+            int pct = getInteger(canData[4]) + (getInteger(canData[5]) << 8);
+            tvFrontalWeight.setText(rated > 0 ? MyUtils.getOneDecimal(rated * 0.01) : "无效");
+            tvActualWeight.setText(rated > 0 ? MyUtils.getOneDecimal(actual * 0.01) : "--");
+            tvMomentPercentage.setText(rated > 0 ? MyUtils.getOneDecimal(pct * 0.01) + "%" : "--");
+            progressMini.setProgress(rated > 0 ? pct / 100 : 0);
+        });
     }
 
     @Override
