@@ -643,12 +643,13 @@ public class CalibActivity extends BaseActivity {
             long last = Math.min(Math.min(lengthAt, angleAt), Math.min(pressureAt, weightAt));
             String preview = visibleArm == 0 ? "等待控制器臂节信号" :
                     last == 0 || now() - last > 1000 ? "实时数据不完整或已过期" :
-                    "实时 臂长" + liveLen + "m 角度" + liveAng + "° P1大腔AD " + liveP1 + " P2小腔AD " + liveP2 +
+                    "实时 臂长" + liveLen + "m 角度" + liveAng + "° P1等效AD " + liveP1 + " P2等效AD " + liveP2 +
                     "\n实重" + liveAw + "t 额定" + liveMw + " 力矩" + livePct + "（采样以控制器快照为准）";
             if (!preview.contentEquals(tvHead.getText())) tvHead.setText(preview);
             String bar = last == 0 || now() - last > 1000 ? "实时数据不完整或已过期" :
                     "实时 臂长" + liveLen + "m  角度" + liveAng + "°  幅度" + liveAmp + "m  重量" + liveAw + "t"
                     + (recording ? "   ●报文采集中" : "");
+            bar += "\n" + AppData.canSerialManager.recorder.adcLabel(visibleArm);
             if (!bar.contentEquals(tvLiveBar.getText())) tvLiveBar.setText(bar);
             ui.postDelayed(this, 200);
         }
